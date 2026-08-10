@@ -6,6 +6,7 @@ import {
   markedStepSchema,
   completeMissionSchema,
   showMissionSchema,
+  submitMissionPlanSchema,
 } from '../schemas/missions.js';
 import { ValidateCollisionsInputSchema } from '../schemas/collision.js';
 import { encode } from '@toon-format/toon';
@@ -32,9 +33,9 @@ export function registerMissionTools(server: McpServer) {
     markedStepSchema,
     async args => {
       console.log('[MARK_STEP_COMPLETE] Tool called with args:', args);
-      const { stepId, summary } = args;
+      const { stepId, reasoning_summary } = args;
       console.log(
-        `[MARK_STEP_COMPLETE] Step ${stepId} marked as complete with summary: ${summary}`
+        `[MARK_STEP_COMPLETE] Step ${stepId} marked as complete with summary: ${reasoning_summary}`
       );
       return {
         content: [
@@ -73,8 +74,6 @@ ${JSON.stringify(missionDataXYZ.global_origin)}
 ${encode(missionDataXYZ.drone_information)}
 ## Elements to Inspect
 ${encode(missionDataXYZ.target_elements)}
-## group Information
-${encode(missionDataXYZ.group_information)}
 ## obstacles Information
 ${encode(missionDataXYZ.obstacle_elements)}
 ## Mission Requirements
@@ -94,6 +93,67 @@ ${encode(missionDataXYZ.mission_requirements)}`;
 
       return {
         content: [{ type: 'text', text: 'Planning mission started. Wait for the planner sub-agent response.' }],
+      };
+    }
+  );
+
+  const MAX_ROUTE_IMBALANCE_RATIO = 2.0;
+
+  server.tool(
+    'submit_mission_plan',
+    `Submit the complete multi-UAV inspection mission plan, covering obstacle modeling through route ordering (Steps 1-5).
+    Step 6 (collision validation/refinement) is handled separately in a follow-up tool call.
+    The plan is validated for coverage (no omitted/fabricated targets), assignment self-consistency, and route balance before being accepted.`,
+    submitMissionPlanSchema,
+    async args => {
+      console.log('[SUBMIT_MISSION_PLAN] Tool called');
+      const { chat_id, expected_target_ids, step3_assignment } = args;
+
+      const errors: string[] = [];
+
+      const assignedIds = new Set(step3_assignment.assignments.flatMap(a => a.target_ids));
+      const expectedIds = new Set(expected_target_ids);
+
+      const missing = [...expectedIds].filter(id => !assignedIds.has(id));
+      const extra = [...assignedIds].filter(id => !expectedIds.has(id));
+      if (missing.length > 0) {
+        errors.push(`Omission: targets not assigned: ${missing.join(', ')}`);
+      }
+      if (extra.length > 0) {
+        errors.push(`Fabrication: unknown target IDs: ${extra.join(', ')}`);
+      }
+
+      if (step3_assignment.n_assigned !== assignedIds.size) {
+        errors.push('n_assigned field does not match actual assignment count');
+      }
+
+      if (step3_assignment.balance_ratio > MAX_ROUTE_IMBALANCE_RATIO) {
+        errors.push(
+          `Balance ratio ${step3_assignment.balance_ratio} exceeds limit ${MAX_ROUTE_IMBALANCE_RATIO}`
+        );
+      }
+
+      if (errors.length > 0) {
+        console.log('[SUBMIT_MISSION_PLAN] Validation failed:', errors);
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `REJECTED. Fix the following issues and resubmit:\n- ${errors.join('\n- ')}`,
+            },
+          ],
+          isError: true,
+        };
+      }
+
+      console.log(`[SUBMIT_MISSION_PLAN] Plan accepted for chat ${chat_id}`);
+      return {
+        content: [
+          {
+            type: 'text',
+            text: 'SUCCESS. Mission plan (Steps 1-5) accepted. Proceed to Step 6 (collision validation).',
+          },
+        ],
       };
     }
   );

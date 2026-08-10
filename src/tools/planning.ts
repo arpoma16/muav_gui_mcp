@@ -11,6 +11,8 @@ export function registerPlanningTools(server: McpServer) {
       const data = await apiGet('/markers');
 
       // Format as a readable summary
+      const groupCount = data.elements?.length ?? 0;
+      const baseCount = data.markersbase?.length ?? 0;
 
       const summary = JSON.stringify(data, null, 2);
 
@@ -18,7 +20,7 @@ export function registerPlanningTools(server: McpServer) {
         content: [
           {
             type: 'text',
-            text: `Found ${data.length} data(s):\n\n${summary}`,
+            text: `Found ${groupCount} element group(s) and ${baseCount} base(s):\n\n${summary}`,
           },
         ],
       };

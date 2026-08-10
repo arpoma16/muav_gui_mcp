@@ -142,11 +142,11 @@ const TargetElementSchema = z.object({
     .describe('Type of the element to inspect (e.g., wind turbine, solar panel, etc.)'),
   group_name: z.string().describe('Group or category the element belongs to'),
   position: GeoLocationSchema.describe('Position of the element'),
-  characteristics: z
-    .string()
+  attributes: z
+    .record(z.string(), z.union([z.string(), z.number()]))
     .optional()
     .describe(
-      'Extract and list ALL physical dimensions and geometric parameters verbatim to describe the element.Format as key:value pairs separated by commas.'
+      'Physical/geometric attributes of the element (dimensions, orientation, operational state, etc.), copied verbatim from the source data returned by get_registered_objects — do not summarize, reformat, or infer values.'
     ),
   metadata: z.string().optional().describe('Information about the elements to inspect'),
 });
@@ -225,23 +225,24 @@ const obstacle_elements = z
 
 const filteredMissionSchema = {
   chat_id: z.string().describe('chat identifier'),
+  user_context: UserContextSchema,
+  mission_requirements: MissionRequirementsSchema,
+  target_context: z.string().describe('Contextual information about the inspection targets examples: number of targets, types of targets, distribution of targets, etc.'),
   target_elements: z
     .array(TargetElementSchema)
     .describe('List of elements to inspect with all available information'),
-  //group_information: z.array(GroupInformationSchema).describe('List of element types to consider for the mission'),
+  //group_information: z.array(GroupInformationSchema).describe('List of element types to consider for the mission'), Ehlo separada la información puede causar que haya más alucinaciones. 
   obstacle_elements: z
     .array(obstacle_elements)
     .describe(
       'ALL elements in the area that are NOT inspection targets. These are obstacles that must be avoided during flight. CRITICAL for collision avoidance and safe path planning.'
     ),
-  points_of_interest: z
-    .array(z.object({}))
-    .describe('List of POI IDs to inspect given by the user'),
+  //points_of_interest: z
+  //  .array(z.object({}))
+  //  .describe('List of POI IDs to inspect given by the user'),
   drone_information: z
     .array(DroneInformationSchema)
     .describe('Complete information about the drone that will execute the mission'),
-  mission_requirements: MissionRequirementsSchema,
-  user_context: UserContextSchema,
 };
 
 const completeMissionSchema = {
@@ -272,8 +273,129 @@ const markedStepSchema = {
   stepId: z
     .string()
     .describe('Identifier of the mission step being marked as complete (e.g., "STEP 3")'),
-  summary: z.string().describe('Brief summary of the conclusion or outcome for this step'),
+  reasoning_summary: z.string().describe('Brief summary of the conclusion or outcome for this  step'),
+  output: z.object({}).describe('Detailed output or results from this step, including any relevant data or observations'),
 };
+
+// ============================================================================
+// Mission plan submission schema (Steps 1-5)
+// ============================================================================
+
+const XYSchema = z.object({ x: z.number(), y: z.number() });
+
+const ObstacleModelEntrySchema = z
+  .object({
+    obstacle_id: z.string().describe('Identifier of the obstacle'),
+    geometry_type: z.enum(['circle', 'aabb']).describe('Geometry type used to model the obstacle'),
+    center: PositionXYZSchema.partial()
+      .optional()
+      .describe('Center position of the obstacle (used when geometry_type is "circle")'),
+    bounds: z
+      .object({
+        min: XYSchema.partial().optional(),
+        max: XYSchema.partial().optional(),
+      })
+      .optional()
+      .describe('Axis-aligned bounding box (used when geometry_type is "aabb")'),
+    r_safe: z.number().describe('Computed per Section 1 constants + clearance margin'),
+    height: z.number().optional().describe('Height of the obstacle (if applicable)'),
+    yaw: z.number().optional().describe('Yaw orientation of the obstacle (if applicable)'),
+  })
+  .describe('Single obstacle geometric model with its safety radius');
+
+const Step1ObstacleModelSchema = z
+  .object({
+    obstacles: z.array(ObstacleModelEntrySchema).describe('List of modeled obstacles'),
+  })
+  .describe('Step 1: obstacle modeling');
+
+const ClusterSchema = z
+  .object({
+    drone_id: z.string().describe('Identifier of the drone assigned to this cluster'),
+    target_ids: z.array(z.string()).describe('Identifiers of the targets in this cluster'),
+    centroid: XYSchema.partial().optional().describe('Centroid of the cluster'),
+  })
+  .describe('Single cluster of targets grouped for a drone');
+
+const Step2ClusteringSchema = z
+  .object({
+    clusters: z.array(ClusterSchema).describe('List of target clusters'),
+  })
+  .describe('Step 2: clustering');
+
+const AssignmentSchema = z
+  .object({
+    drone_id: z.string().describe('Identifier of the assigned drone'),
+    target_ids: z.array(z.string()).describe('Identifiers of the targets assigned to this drone'),
+  })
+  .describe('Single drone-to-target assignment');
+
+const Step3AssignmentSchema = z
+  .object({
+    assignments: z.array(AssignmentSchema).describe('List of drone-to-target assignments'),
+    n_assigned: z.number().int().describe('Number of targets assigned'),
+    n_total: z.number().int().describe('Total number of targets'),
+    balance_ratio: z.number().describe('max_route_load / min_route_load'),
+  })
+  .describe('Step 3: assignment');
+
+const PlanWaypointSchema = z
+  .object({
+    waypoint_id: z.string().describe('Identifier of the waypoint'),
+    drone_id: z.string().describe('Identifier of the drone this waypoint belongs to'),
+    target_id: z.string().describe('Identifier of the target this waypoint inspects'),
+    position: PositionXYZSchema.partial().describe('Position of the waypoint'),
+    mutable: z.boolean().describe('Whether this waypoint can be reordered/optimized downstream'),
+  })
+  .describe('Single mission waypoint');
+
+const Step4WaypointsSchema = z
+  .object({
+    waypoints: z.array(PlanWaypointSchema).describe('List of waypoints'),
+  })
+  .describe('Step 4: waypoint generation');
+
+const PlanRouteSchema = z
+  .object({
+    drone_id: z.string().describe('Identifier of the drone this route belongs to'),
+    ordered_waypoint_ids: z
+      .array(z.string())
+      .describe('Ordered list of waypoint IDs defining the route'),
+    total_twc: z.number().describe('Total time-weighted cost of the route'),
+    iterations_applied: z
+      .number()
+      .int()
+      .optional()
+      .describe('Nearest-neighbor + 2-opt passes used'),
+  })
+  .describe('Single ordered route for a drone');
+
+const Step5RouteSchema = z
+  .object({
+    routes: z.array(PlanRouteSchema).describe('List of ordered routes, one per drone'),
+  })
+  .describe('Step 5: route ordering');
+
+const submitMissionPlanSchema = {
+  chat_id: z.string().describe('Chat identifier of the planning session'),
+  expected_target_ids: z
+    .array(z.string())
+    .describe(
+      'Full set of inspection target IDs that MUST be covered by step3_assignment. Used to validate plan coverage (no omitted or fabricated targets).'
+    ),
+  step1_obstacle_model: Step1ObstacleModelSchema,
+  step2_clustering: Step2ClusteringSchema,
+  step3_assignment: Step3AssignmentSchema,
+  step4_waypoints: Step4WaypointsSchema,
+  step5_route: Step5RouteSchema,
+  reasoning_summary: z
+    .string()
+    .optional()
+    .describe(
+      'Brief natural-language rationale for key tradeoffs made (e.g. why balance was relaxed). NOT a substitute for the structured fields above.'
+    ),
+};
+
 export {
   completeMissionSchema,
   MissionSchema,
@@ -283,4 +405,6 @@ export {
   filteredMissionSchema,
   validateMissionSchema,
   markedStepSchema,
+  submitMissionPlanSchema,
+  ObstacleModelEntrySchema,
 };

@@ -9,7 +9,7 @@ import {
   AABBSchema,
   OriginGlobalSchema,
 } from './common.js';
-
+import { ObstacleModelEntrySchema } from './missions.js';
 // ============================================================================
 // Waypoint Schemas (for collision validation)
 // ============================================================================
@@ -30,11 +30,10 @@ const CollisionWaypointSchema = z.object({
 // ============================================================================
 
 const CollisionRouteSchema = z.object({
-  name: z.string().describe('Route name'),
+  name: z.string().describe('Route name identifier'),
+  description: z.string().optional().describe('Route description example: "inspection of Windturbine A1, A2, A3 starting from the base station  of UAV 1 , visiting  four by each turbine at  hum height of 20 meters"'),
   uav: z.string().describe('UAV identifier'),
-  id: z.number().describe('Route ID'),
   attributes: RouteAttributesSchema,
-  uav_type: z.string().describe('UAV type'),
   wp: z.array(CollisionWaypointSchema).describe('Array of waypoints'),
 });
 
@@ -44,8 +43,6 @@ const CollisionRouteSchema = z.object({
 
 const CollisionMissionSchema = z
   .object({
-    version: z.string().optional().default('3').describe('Mission format version'),
-    name: z.string().optional().describe('Mission name'),
     description: z.string().optional().describe('Mission description'),
     route: z.array(CollisionRouteSchema).describe('Array of routes to validate'),
     global_origin: OriginGlobalSchema,
@@ -59,7 +56,7 @@ const CollisionMissionSchema = z
 export const ValidateCollisionsInputSchema = {
   mission: CollisionMissionSchema.describe('Mission data with routes and waypoints to validate'),
   collision_objects: z
-    .array(ObstacleSchema)
+    .array(ObstacleModelEntrySchema)
     .describe(
       'All physical objects in the scene that require collision checking. ' +
         'MUST include: (1) obstacles to avoid (buildings, trees, etc.), AND (2) inspection targets (turbines, panels, etc.) '
@@ -70,7 +67,7 @@ export const ResolveCollisionsInputSchema = {
   mission: CollisionMissionSchema.describe(
     'Mission data with routes and waypoints to validate and resolve'
   ),
-  collision_objects: z.array(ObstacleSchema).describe('Array of obstacles to check for collisions'),
+  collision_objects: z.array(ObstacleModelEntrySchema).describe('Array of obstacles to check for collisions'),
 };
 
 // ============================================================================

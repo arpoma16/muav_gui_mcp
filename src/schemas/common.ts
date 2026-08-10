@@ -44,15 +44,14 @@ export const WaypointBaseSchema = {
     .number()
     .min(-180)
     .max(180)
-    .optional()
     .describe('Yaw angle in degrees -180 to 180, 0 is North, 90 is East, -90 is West (optional)'),
-  speed: z.number().optional().describe('Speed at waypoint in m/s (optional)'),
-  gimbal: z.number().optional().describe('Gimbal pitch angle in degrees (optional)'),
-  action: z
-    .record(z.any())
-    .optional()
-    .default({})
-    .describe('Optional actions to perform at waypoint (default: empty object)'),
+  // speed: z.number().optional().describe('Speed at waypoint in m/s (optional)'),
+  // gimbal: z.number().optional().describe('Gimbal pitch angle in degrees (optional)'),
+  // action: z
+  //   .record(z.any())
+  //   .optional()
+  //   .default({})
+  //   .describe('Optional actions to perform at waypoint (default: empty object)'),
 };
 
 // ============================================================================
@@ -61,14 +60,14 @@ export const WaypointBaseSchema = {
 
 export const RouteAttributesSchema = z
   .object({
-    max_vel: z.number().describe('Maximum velocity in m/s'),
+    // max_vel: z.number().describe('Maximum velocity in m/s'),
     idle_vel: z.number().describe('Idle velocity in m/s'),
-    mode_yaw: z
-      .number()
-      .describe('Yaw mode (0-3). 0: Auto, 1: lock, 2: RC control, 3: waypoint yaw control heading'),
-    mode_gimbal: z.number().describe('Gimbal mode (0-2)'),
-    mode_trace: z.number().describe('Trace mode (0-2)'),
-    mode_landing: z.number().describe('Landing mode (0-2)'),
+    // mode_yaw: z
+    //   .number()
+    //   .describe('Yaw mode (0-3). 0: Auto, 1: lock, 2: RC control, 3: waypoint yaw control heading'),
+    // mode_gimbal: z.number().describe('Gimbal mode (0-2)'),
+    // mode_trace: z.number().describe('Trace mode (0-2)'),
+    // mode_landing: z.number().describe('Landing mode (0-2)'),
   })
   .describe('Flight attributes and modes');
 
@@ -90,10 +89,24 @@ export const ObstacleZonesSchema = z
 
 export const AABBSchema = z
   .object({
+    shape_type: z
+      .literal('aabb')
+      .describe('Use "aabb" for boxy/rectangular objects (e.g., buildings)'),
     min_point: PositionXYZSchema.describe('Minimum corner of the bounding box'),
     max_point: PositionXYZSchema.describe('Maximum corner of the bounding box'),
   })
   .describe('Axis-aligned bounding box for quick collision checks');
+
+export const verticalAxisCilinderSchema = z
+  .object({
+    shape_type: z
+      .literal('cylinder')
+      .describe('Use "cylinder" for tall/rounded objects (e.g., wind turbines, trees)'),
+    center: PositionXYZSchema.describe('Center of the cylinder base'),
+    radius: z.number().describe('Radius of the cylinder in meters'),
+    height: z.number().describe('Height of the cylinder in meters'),
+  })
+  .describe('Vertical axis-aligned cylinder for collision detection');
 
 export const ObstacleSchema = z
   .object({
@@ -102,8 +115,12 @@ export const ObstacleSchema = z
       .string()
       .describe('Obstacle type (e.g., "windTurbine", "building", "tree", "powerLine")'),
     position: PositionXYZSchema.describe('Center position of the obstacle'),
-    zones: ObstacleZonesSchema,
-    aabb: AABBSchema,
+    shape: z
+      .discriminatedUnion('shape_type', [AABBSchema, verticalAxisCilinderSchema])
+      .describe(
+        'Shape used for collision detection. Pick "aabb" for boxy objects like buildings, ' +
+          'or "cylinder" for tall rounded objects like wind turbines or trees.'
+      ),
     metadata: z
       .string()
       .optional()
