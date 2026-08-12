@@ -1,12 +1,14 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { apiGet, apiPost } from '../utils.js';
+import { apiGet, apiPost, textResult } from '../utils.js';
 
 export function registerPlanningTools(server: McpServer) {
-  server.tool(
+  server.registerTool(
     'get_registered_objects',
-    `Returns all registered objects/elements in the system with their GPS coordinates (latitude, longitude), type, and additional attributes. Use before creating inspection missions for named elements or when the user asks about available objects.`,
-    {},
+    {
+      description: `Returns all registered objects/elements in the system with their GPS coordinates (latitude, longitude), type, and additional attributes. Use before creating inspection missions for named elements or when the user asks about available objects.`,
+      inputSchema: {},
+    },
     async () => {
       const data = await apiGet('/markers');
 
@@ -16,21 +18,16 @@ export function registerPlanningTools(server: McpServer) {
 
       const summary = JSON.stringify(data, null, 2);
 
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `Found ${groupCount} element group(s) and ${baseCount} base(s):\n\n${summary}`,
-          },
-        ],
-      };
+      return textResult(`Found ${groupCount} element group(s) and ${baseCount} base(s):\n\n${summary}`);
     }
   );
 
-  server.tool(
+  server.registerTool(
     'get_bases_with_assignments',
-    `Returns all operation bases with their GPS positions and assigned drones. Each base includes id, coordinates, and assigned device (or null). Use when drone positions are unknown, drones are offline, or you need departure points for mission planning.`,
-    {},
+    {
+      description: `Returns all operation bases with their GPS positions and assigned drones. Each base includes id, coordinates, and assigned device (or null). Use when drone positions are unknown, drones are offline, or you need departure points for mission planning.`,
+      inputSchema: {},
+    },
     async () => {
       const data = await apiGet('/markers/bases/assigned');
 
@@ -39,14 +36,9 @@ export function registerPlanningTools(server: McpServer) {
 
       const summary = JSON.stringify(data, null, 2);
 
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `Found ${data.length} base(s): ${basesWithDrones.length} with assigned drones, ${basesWithoutDrones.length} without assignment.\n\n${summary}`,
-          },
-        ],
-      };
+      return textResult(
+        `Found ${data.length} base(s): ${basesWithDrones.length} with assigned drones, ${basesWithoutDrones.length} without assignment.\n\n${summary}`
+      );
     }
   );
 

@@ -1,16 +1,18 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { apiGet, apiPost } from '../utils.js';
+import { apiGet, apiPost, textResult } from '../utils.js';
 
 export function registerPositionsTools(server: McpServer) {
-  server.tool(
+  server.registerTool(
     'get_fleet_telemetry',
-    `Returns real-time telemetry for UAVs: GPS position (lat, lon, alt), heading, ground speed, battery level, flight mode, and connection status. Pass device_ids to filter specific UAVs or omit for the entire fleet. Use to check drone availability before mission planning, verify positions during flight, or diagnose connectivity issues.`,
     {
-      device_ids: z
-        .array(z.number().describe('Device ID'))
-        .optional()
-        .describe('List of device IDs to query. Omit to get telemetry for all UAVs.'),
+      description: `Returns real-time telemetry for UAVs: GPS position (lat, lon, alt), heading, ground speed, battery level, flight mode, and connection status. Pass device_ids to filter specific UAVs or omit for the entire fleet. Use to check drone availability before mission planning, verify positions during flight, or diagnose connectivity issues.`,
+      inputSchema: {
+        device_ids: z
+          .array(z.number().describe('Device ID'))
+          .optional()
+          .describe('List of device IDs to query. Omit to get telemetry for all UAVs.'),
+      },
     },
     async ({ device_ids }) => {
       const params = device_ids?.length ? { deviceId: device_ids } : {};
@@ -23,14 +25,7 @@ export function registerPositionsTools(server: McpServer) {
         : `Fleet telemetry: ${posArray.length} UAV(s) total`;
       const summary = JSON.stringify(posArray, null, 2);
 
-      return {
-        content: [
-          {
-            type: 'text' as const,
-            text: `${label}, ${online.length} in air.\n\n${summary}`,
-          },
-        ],
-      };
+      return textResult(`${label}, ${online.length} in air.\n\n${summary}`);
     }
   );
 }

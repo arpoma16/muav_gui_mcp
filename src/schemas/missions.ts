@@ -1,84 +1,29 @@
 import { z } from 'zod';
 import {
   PositionXYZSchema,
+  PositionXYZArraySchema,
+  PositionGeoSchema,
+  PositionGeoArraySchema,
   WaypointBaseSchema,
   RouteAttributesSchema,
-  ObstacleSchema,
   OriginGlobalSchema,
 } from './common.js';
-
-// ============================================================================
-// Position schemas (mission-specific)
-// ============================================================================
-
-const PositionGlobalSchema = z
-  .array(z.number())
-  .length(3)
-  .refine(coords => coords[0] >= -90 && coords[0] <= 90, {
-    message: 'Latitude must be between -90 and 90',
-  })
-  .refine(coords => coords[1] >= -180 && coords[1] <= 180, {
-    message: 'Longitude must be between -180 and 180',
-  })
-  .refine(coords => coords[2] >= 0, {
-    message: 'Altitude must be non-negative',
-  })
-  .describe('Position array [latitude, longitude, altitude in meters from ground]');
-
-const GeoLocationSchema = z
-  .object({
-    lat: z.number().describe('Latitude in decimal degrees'),
-    lng: z.number().describe('Longitude in decimal degrees'),
-    alt: z.number().describe('Altitude in meters, default to 0 if not specified'),
-  })
-  .describe('Geographic location');
-
-const PositionLocalSchema = z
-  .array(z.number())
-  .length(3)
-  .refine(coords => coords[2] >= 0, {
-    message: 'Altitude must be non-negative',
-  })
-  .describe('Position array [x, y, z in meters x+East, y+North, z+Up]');
 
 // ============================================================================
 // Waypoint schemas
 // ============================================================================
 
-const WaypointSchema = z.object({
-  pos: PositionGlobalSchema,
+const WaypointGeoSchema = z.object({
+  pos: PositionGeoArraySchema,
   ...WaypointBaseSchema,
 });
 
-const WaypointSchemaXYZ = z.object({
+const WaypointXYZSchema = z.object({
   type: z.enum(['inspection', 'transit', 'takeoff', 'landing']).describe('Type of waypoint'),
   notes: z.string().optional().describe('Additional notes or instructions for this waypoint'),
-  pos: PositionLocalSchema,
+  pos: PositionXYZArraySchema,
   ...WaypointBaseSchema,
 });
-
-const DetailedWaypointSchemaXYZ = z
-  .object({
-    type: z.enum(['inspection', 'transit', 'takeoff', 'landing']).describe('Type of waypoint'),
-    target_id: z
-      .string()
-      .optional()
-      .describe(
-        'Identifier of the target element associated with this waypoint (required for inspection waypoints)'
-      ),
-    notes: z.string().optional().describe('Additional notes or instructions for this waypoint'),
-    pos: PositionXYZSchema,
-    ...WaypointBaseSchema,
-  })
-  .superRefine((data, ctx) => {
-    if (data.type === 'inspection' && !data.target_id) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'target_id is required for inspection waypoints',
-        path: ['target_id'],
-      });
-    }
-  });
 
 // ============================================================================
 // Route schemas
@@ -86,6 +31,7 @@ const DetailedWaypointSchemaXYZ = z
 
 const RouteBaseSchema = {
   name: z.string().describe('Route name (short description)'),
+  description: z.string().optional().describe('Route description examples: "Route for inspection of wind turbines A1, A2, and A3 with a focus on blade and tower inspection "'),
   uav: z.string().describe('UAV identifier (e.g., px4_3)'),
   id: z.number().describe('Route ID (starting from 0)'),
   attributes: RouteAttributesSchema,
@@ -94,18 +40,12 @@ const RouteBaseSchema = {
 
 const RouteSchema = z.object({
   ...RouteBaseSchema,
-  wp: z.array(WaypointSchema).describe('Array of waypoints defining the route'),
+  wp: z.array(WaypointGeoSchema).describe('Array of waypoints defining the route'),
 });
 
 const RouteSchemaXYZ = z.object({
   ...RouteBaseSchema,
-  wp: z.array(WaypointSchemaXYZ).describe('Array of waypoints defining the route'),
-});
-const DetailedRouteSchemaXYZ = z.object({
-  ...RouteBaseSchema,
-  wp: z
-    .array(DetailedWaypointSchemaXYZ.describe('Detailed waypoint with local position and actions'))
-    .describe('Array of waypoints defining the route'),
+  wp: z.array(WaypointXYZSchema).describe('Array of waypoints defining the route'),
 });
 
 // ============================================================================
@@ -141,7 +81,7 @@ const TargetElementSchema = z.object({
     .string()
     .describe('Type of the element to inspect (e.g., wind turbine, solar panel, etc.)'),
   group_name: z.string().describe('Group or category the element belongs to'),
-  position: GeoLocationSchema.describe('Position of the element'),
+  position: PositionGeoSchema.describe('Position of the element'),
   attributes: z
     .record(z.string(), z.union([z.string(), z.number()]))
     .optional()
@@ -164,7 +104,7 @@ const GroupInformationSchema = z.object({
 const DroneInformationSchema = z.object({
   name: z.string().describe('Device identifier (e.g., px4_3)'),
   type: z.string().describe('Device category (e.g., px4_ros2, px4_sitl)'),
-  location: GeoLocationSchema.describe('Location of the device'),
+  location: PositionGeoSchema.describe('Location of the device'),
   capabilities: z
     .object({ batteryLevel: z.number().optional().describe('Battery level of the drone (0-100)') })
     .optional()
@@ -212,7 +152,7 @@ const obstacle_elements = z
   .object({
     id: z.string().describe('Identifier of the obstacle element'),
     type: z.string().describe('Type of the element (e.g., building, tree, power line, etc.)'),
-    position: GeoLocationSchema.describe('Position of the element'),
+    position: PositionGeoSchema.describe('Position of the element'),
     dimensions: dimensionSchema,
     metadata: z
       .string()
@@ -245,30 +185,6 @@ const filteredMissionSchema = {
     .describe('Complete information about the drone that will execute the mission'),
 };
 
-const completeMissionSchema = {
-  chat_id: z.string().describe('The main chat identifier'),
-  status: z.string().describe('valid, error, incomplete, etc.'),
-  description: z
-    .string()
-    .describe(
-      'Summary the reason for the current status. If error, describe the error. If incomplete, describe what is missing. If valid, describe the main features of the mission.'
-    ),
-  missionDataXYZ: MissionSchemaXYZ.describe('Complete Mission data structure'),
-};
-
-const validateMissionSchema = {
-  global_origin: OriginGlobalSchema,
-  chat_id: z.string().describe('The chat identifier'),
-  objectives: z.string().describe('Clear and concise list of mission objectives and goals'),
-  route: z.array(DetailedRouteSchemaXYZ).describe('Array of routes'),
-  collision_objects: z
-    .array(ObstacleSchema)
-    .describe(
-      'All physical objects in the scene that require collision checking. ' +
-        'MUST include: (1) obstacles to avoid (buildings, trees, etc.), AND (2) inspection targets (turbines, panels, etc.) '
-    ),
-};
-
 const markedStepSchema = {
   stepId: z
     .string()
@@ -286,22 +202,49 @@ const XYSchema = z.object({ x: z.number(), y: z.number() });
 const ObstacleModelEntrySchema = z
   .object({
     obstacle_id: z.string().describe('Identifier of the obstacle'),
-    geometry_type: z.enum(['circle', 'aabb']).describe('Geometry type used to model the obstacle'),
-    center: PositionXYZSchema.partial()
-      .optional()
-      .describe('Center position of the obstacle (used when geometry_type is "circle")'),
-    bounds: z
+    obstacle_name: z.string().describe('Name of the obstacle'),
+    geometry_type: z.enum(['circle', 'rectangle']).describe('Geometry type used to model the obstacle'),
+    position: PositionXYZSchema.describe(
+      'Horizontal center (x, y) and base/ground level (z) of the obstacle. ' +
+        'z is NOT the geometric centroid - height extends upward from z, so z is where the obstacle meets the ground.'
+    ),
+    dimensions: z
       .object({
-        min: XYSchema.partial().optional(),
-        max: XYSchema.partial().optional(),
+        radius: z
+          .number()
+          .optional()
+          .describe('Radius of the obstacle in meters, before safety_margin (used when geometry_type is "circle")'),
+        width: z
+          .number()
+          .optional()
+          .describe(
+            'Extent along the obstacle\'s local West-East axis at yaw=0, before safety_margin ' +
+              '(used when geometry_type is "rectangle")'
+          ),
+        length: z
+          .number()
+          .optional()
+          .describe(
+            'Extent along the obstacle\'s local North-South axis at yaw=0, before safety_margin ' +
+              '(used when geometry_type is "rectangle")'
+          ),
       })
-      .optional()
-      .describe('Axis-aligned bounding box (used when geometry_type is "aabb")'),
-    r_safe: z.number().describe('Computed per Section 1 constants + clearance margin'),
-    height: z.number().optional().describe('Height of the obstacle (if applicable)'),
-    yaw: z.number().optional().describe('Yaw orientation of the obstacle (if applicable)'),
+      .describe('Real footprint size of the obstacle, before rotation by yaw and before safety_margin'),
+    safety_margin: z
+      .number()
+      .describe(
+        'Extra clearance in meters to add around the obstacle\'s real geometry (dimensions), ' +
+          'per Section 1 constants. Does NOT include the obstacle\'s own size.'
+      ),
+    height: z.number().describe('Height of the obstacle in meters (used for vertical clearance checks)'),
+    yaw: z
+      .number()
+      .describe(
+        'Rotation of the rectangle in degrees, same convention as waypoint yaw: 0=North, 90=East. ' +
+          'Ignored for geometry_type "circle" (rotationally symmetric).'
+      ),
   })
-  .describe('Single obstacle geometric model with its safety radius');
+  .describe('Single obstacle geometric model with its real geometry and safety margin');
 
 const Step1ObstacleModelSchema = z
   .object({
@@ -397,13 +340,11 @@ const submitMissionPlanSchema = {
 };
 
 export {
-  completeMissionSchema,
   MissionSchema,
   showMissionSchema,
   MissionSchemaXYZ,
   RouteSchema,
   filteredMissionSchema,
-  validateMissionSchema,
   markedStepSchema,
   submitMissionPlanSchema,
   ObstacleModelEntrySchema,

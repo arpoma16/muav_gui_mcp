@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { apiGet, apiPost } from '../utils.js';
+import { apiGet, apiPost, textResult } from '../utils.js';
 import { parseLidarScan } from '../utils/LidarParser.js';
 import { checkMapGrid } from '../utils/map.js';
 
@@ -43,41 +43,38 @@ function isPositionOccupied(
 }
 
 export function registerAGVCommandTools(server: McpServer) {
-  server.tool(
+  server.registerTool(
     'get_agv_fleet',
-    'get list of robots registered in the platform with position and status',
-    {},
+    {
+      description: 'get list of robots registered in the platform with position and status',
+      inputSchema: {},
+    },
     async () => {
       const devices = await apiGet('/devices/with-positions');
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(devices, null, 2),
-          },
-        ],
-      };
+      return textResult(devices);
     }
   );
 
-  server.tool(
+  server.registerTool(
     'move_to_world_pose_agv',
-    `Navigate an AGV to an ABSOLUTE pose in the world (map) frame. Use this when you already know the exact world-frame coordinates (x, y, yaw) — e.g. from a pre-defined waypoint table, a coordinates database, or a previously computed goal.
+    {
+      description: `Navigate an AGV to an ABSOLUTE pose in the world (map) frame. Use this when you already know the exact world-frame coordinates (x, y, yaw) — e.g. from a pre-defined waypoint table, a coordinates database, or a previously computed goal.
 DO NOT use this to move relative to the robot or based on sensor readings (LIDAR/camera) — use move_relative_robot_frame for that instead.
 Send one goal at a time and wait for the result before sending another.
 On timeout: check robot position — if within 0.5 m of goal, treat as success; otherwise retry or investigate.`,
-    {
-      deviceName: z.string().describe('Device name to send command to'),
-      x: z.number().describe('X coordinate of the pose goal'),
-      y: z.number().describe('Y coordinate of the pose goal'),
-      yaw: z.number().describe('Rotation angle around Z axis in degrees (yaw)'),
-      blocking: z
-        .boolean()
-        .optional()
-        .default(true)
-        .describe(
-          'If true, wait until navigation completes before returning. If false, return immediately and use get_agv_action_status to track progress.'
-        ),
+      inputSchema: {
+        deviceName: z.string().describe('Device name to send command to'),
+        x: z.number().describe('X coordinate of the pose goal'),
+        y: z.number().describe('Y coordinate of the pose goal'),
+        yaw: z.number().describe('Rotation angle around Z axis in degrees (yaw)'),
+        blocking: z
+          .boolean()
+          .optional()
+          .default(true)
+          .describe(
+            'If true, wait until navigation completes before returning. If false, return immediately and use get_agv_action_status to track progress.'
+          ),
+      },
     },
     async ({ deviceName, x, y, yaw, blocking = true }) => {
       const yawRad = (yaw * Math.PI) / 180;
@@ -120,18 +117,7 @@ On timeout: check robot position — if within 0.5 m of goal, treat as success; 
 
         // Non-blocking requests don't time out on the MCP side — rethrow any error
         if (!isTimeout || !blocking) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify(
-                  { state: 'error', msg: `API error: ${err.response?.data?.error ?? err.message}` },
-                  null,
-                  2
-                ),
-              },
-            ],
-          };
+          return textResult({ state: 'error', msg: `API error: ${err.response?.data?.error ?? err.message}` });
         }
 
         // Blocking + timeout: check final position to distinguish "arrived late" from "stuck"
@@ -155,66 +141,54 @@ On timeout: check robot position — if within 0.5 m of goal, treat as success; 
               };
       }
       console.log('send_pose_goal_agv result:', result);
-      if (result?.code) {
-        if (result.code === 103) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify(
-                  {
-                    state: 'aborted',
-                    msg: 'GoalError: error code 103 Action was aborted: obstacle o can reach the goal',
-                  },
-                  null,
-                  2
-                ),
-              },
-            ],
-          };
-        }
+      if (result?.code === 103) {
+        return textResult({
+          state: 'aborted',
+          msg: 'GoalError: error code 103 Action was aborted: obstacle o can reach the goal',
+        });
       }
-      return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-      };
+      return textResult(result);
     }
   );
 
-  server.tool(
+  server.registerTool(
     'get_agv_action_status',
-    "Get the current navigation action status for an AGV. Returns status: 'idle' | 'executing' | 'succeeded' | 'aborted' | 'canceling' | 'canceled' | 'timeout', plus target and timing.",
     {
-      deviceName: z.string().describe('Device name, e.g. bcr_bot_1'),
+      description:
+        "Get the current navigation action status for an AGV. Returns status: 'idle' | 'executing' | 'succeeded' | 'aborted' | 'canceling' | 'canceled' | 'timeout', plus target and timing.",
+      inputSchema: {
+        deviceName: z.string().describe('Device name, e.g. bcr_bot_1'),
+      },
     },
     async ({ deviceName }) => {
       const action = `/${deviceName}/navigate_to_pose`;
       const result = await apiGet('/ros/action_status_raw', { action });
-      return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-      };
+      return textResult(result);
     }
   );
 
-  server.tool(
+  server.registerTool(
     'cancel_agv_action',
-    'Cancel the currently executing navigation action for an AGV. No-op if idle.',
     {
-      deviceName: z.string().describe('Device name, e.g. bcr_bot_1'),
+      description: 'Cancel the currently executing navigation action for an AGV. No-op if idle.',
+      inputSchema: {
+        deviceName: z.string().describe('Device name, e.g. bcr_bot_1'),
+      },
     },
     async ({ deviceName }) => {
       const action = `/${deviceName}/navigate_to_pose`;
       const result = await apiPost('/ros/action_cancel_raw', { action });
-      return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-      };
+      return textResult(result);
     }
   );
 
-  server.tool(
+  server.registerTool(
     'send_stop_agv',
-    'Send a stop command to a agv,cancel moving mobile robot',
     {
-      deviceName: z.string().describe('Device name to send command to'),
+      description: 'Send a stop command to a agv,cancel moving mobile robot',
+      inputSchema: {
+        deviceName: z.string().describe('Device name to send command to'),
+      },
     },
     async ({ deviceName }) => {
       const result = await apiPost('/ros/publish', {
@@ -222,22 +196,17 @@ On timeout: check robot position — if within 0.5 m of goal, treat as success; 
         messageType: 'std_msgs/msg/Empty',
         message: {},
       });
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(result, null, 2),
-          },
-        ],
-      };
+      return textResult(result);
     }
   );
 
-  server.tool(
+  server.registerTool(
     'get_agv_state',
-    'Get the current position of a agv world-frame, mobile robot, get the current goal position',
     {
-      deviceName: z.string().describe('Device name to get position from'),
+      description: 'Get the current position of a agv world-frame, mobile robot, get the current goal position',
+      inputSchema: {
+        deviceName: z.string().describe('Device name to get position from'),
+      },
     },
     async ({ deviceName }) => {
       const currentPosition = await getAGVPosition(deviceName);
@@ -248,38 +217,33 @@ On timeout: check robot position — if within 0.5 m of goal, treat as success; 
         currentGoal: currentGoal,
         msg: msg,
       };
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(result, null, 2),
-          },
-        ],
-      };
+      return textResult(result);
     }
   );
-  server.tool(
+  server.registerTool(
     'get_free_position_near',
-    `Find multiple free positions around a given (x, y) point that are not occupied by any robot AND are free on the occupancy map.
+    {
+      description: `Find multiple free positions around a given (x, y) point that are not occupied by any robot AND are free on the occupancy map.
 Generates candidate positions in a spiral grid (step 1 m) within the given radius and returns up to
 'count' positions sorted by distance, where no robot is within 1.5 m and the map cell is FREE.
 The first result is the requested point itself if it is free. Use this to compute staging or waiting
 positions for robots — having multiple options lets the caller place several objects without conflicts.`,
-    {
-      x: z.number().describe('Center X coordinate to search around'),
-      y: z.number().describe('Center Y coordinate to search around'),
-      radius: z.number().min(1).max(20).default(5).describe('Search radius in metres (default 5)'),
-      namespace: z
-        .string()
-        .default('bcr_bot_1')
-        .describe("ROS namespace for map_server (e.g. 'bcr_bot_1')"),
-      count: z
-        .number()
-        .int()
-        .min(1)
-        .max(10)
-        .default(3)
-        .describe('Number of free positions to return (default 3)'),
+      inputSchema: {
+        x: z.number().describe('Center X coordinate to search around'),
+        y: z.number().describe('Center Y coordinate to search around'),
+        radius: z.number().min(1).max(20).default(5).describe('Search radius in metres (default 5)'),
+        namespace: z
+          .string()
+          .default('bcr_bot_1')
+          .describe("ROS namespace for map_server (e.g. 'bcr_bot_1')"),
+        count: z
+          .number()
+          .int()
+          .min(1)
+          .max(10)
+          .default(3)
+          .describe('Number of free positions to return (default 3)'),
+      },
     },
     async ({ x, y, radius, namespace, count }) => {
       const GRID_STEP = 1.0;
@@ -325,41 +289,21 @@ positions for robots — having multiple options lets the caller place several o
       }
 
       if (freePositions.length === 0) {
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(
-                { found: false, msg: `No free position found within ${radius} m of (${x}, ${y})` },
-                null,
-                2
-              ),
-            },
-          ],
-        };
+        return textResult({ found: false, msg: `No free position found within ${radius} m of (${x}, ${y})` });
       }
 
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(
-              { found: true, positions: freePositions, total: freePositions.length },
-              null,
-              2
-            ),
-          },
-        ],
-      };
+      return textResult({ found: true, positions: freePositions, total: freePositions.length });
     }
   );
 
-  server.tool(
+  server.registerTool(
     'pickup_object_agv',
-    `Pick up an object using the AGV's manipulator.
-     Call this after the robot is in final approach position or  in a supplied location or near a object that can be picked up. Ensure the object is within reach , on failure check the robot's position because it may be too far from the object or the object may be out of reach, analize the position and the object location and try again, if the problem persist check the robot's manipulator and the object for any issues.`,
     {
-      deviceName: z.string().describe('Device name to control for pickup'),
+      description: `Pick up an object using the AGV's manipulator.
+     Call this after the robot is in final approach position or  in a supplied location or near a object that can be picked up. Ensure the object is within reach , on failure check the robot's position because it may be too far from the object or the object may be out of reach, analize the position and the object location and try again, if the problem persist check the robot's manipulator and the object for any issues.`,
+      inputSchema: {
+        deviceName: z.string().describe('Device name to control for pickup'),
+      },
     },
     async ({ deviceName }) => {
       try {
@@ -372,14 +316,7 @@ positions for robots — having multiple options lets the caller place several o
           },
           15000
         );
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(result, null, 2),
-            },
-          ],
-        };
+        return textResult(result);
       } catch (error: any) {
         if (error.response?.status === 500) {
           throw new Error(
@@ -392,11 +329,14 @@ positions for robots — having multiple options lets the caller place several o
     }
   );
 
-  server.tool(
+  server.registerTool(
     'drop_object_agv',
-    "Drop/release the currently held object using the AGV's manipulator. Call this after the robot has navigated to the delivery destination. on failure check the robot's position because it may be too far from the object or the object may be out of reach, analize the position and the object location and try again, if the problem persist check the robot's manipulator and the object for any issues.",
     {
-      deviceName: z.string().describe('Device name to control for drop'),
+      description:
+        "Drop/release the currently held object using the AGV's manipulator. Call this after the robot has navigated to the delivery destination. on failure check the robot's position because it may be too far from the object or the object may be out of reach, analize the position and the object location and try again, if the problem persist check the robot's manipulator and the object for any issues.",
+      inputSchema: {
+        deviceName: z.string().describe('Device name to control for drop'),
+      },
     },
     async ({ deviceName }) => {
       try {
@@ -409,14 +349,7 @@ positions for robots — having multiple options lets the caller place several o
           },
           15000
         );
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(result, null, 2),
-            },
-          ],
-        };
+        return textResult(result);
       } catch (error: any) {
         if (error.response?.status === 500) {
           throw new Error(
@@ -429,23 +362,25 @@ positions for robots — having multiple options lets the caller place several o
     }
   );
 
-  server.tool(
+  server.registerTool(
     'wait_seconds',
-    'Pause execution for a specified number of seconds. Use this when you need to wait between actions, e.g. after sending a command and before checking its result.',
     {
-      seconds: z.number().min(1).max(300).describe('Number of seconds to wait (0.1–300)'),
+      description:
+        'Pause execution for a specified number of seconds. Use this when you need to wait between actions, e.g. after sending a command and before checking its result.',
+      inputSchema: {
+        seconds: z.number().min(1).max(300).describe('Number of seconds to wait (0.1–300)'),
+      },
     },
     async ({ seconds }) => {
       await new Promise(resolve => setTimeout(resolve, seconds * 1000));
-      return {
-        content: [{ type: 'text', text: `Waited ${seconds}s.` }],
-      };
+      return textResult(`Waited ${seconds}s.`);
     }
   );
 
-  server.tool(
+  server.registerTool(
     'move_relative_robot_frame',
-    `Move an AGV by a displacement expressed in the robot's own frame, then set a desired world-frame yaw at the goal.
+    {
+      description: `Move an AGV by a displacement expressed in the robot's own frame, then set a desired world-frame yaw at the goal.
 Internally reads the robot's current pose, applies the robot→world rotation, and sends the resulting world-frame goal — the LLM never needs to do trigonometry.
 
 Parameters (all distances in metres, angles in degrees):
@@ -455,18 +390,19 @@ Parameters (all distances in metres, angles in degrees):
 - blocking: wait for Nav2 to finish before returning (default true)
 
 Returns: { goal_x, goal_y, yaw_world, state, msg } — goal_x/goal_y are the computed world coordinates for debugging.`,
-    {
-      deviceName: z.string().describe('Device name, e.g. bcr_bot_1'),
-      fwd: z.number().describe('Forward displacement in robot frame (metres). Positive = forward.'),
-      lat: z.number().describe('Lateral displacement in robot frame (metres). Positive = left.'),
-      yaw_world: z
-        .number()
-        .describe('Desired heading at goal in world-frame degrees (same as send_pose_goal_agv yaw).'),
-      blocking: z
-        .boolean()
-        .optional()
-        .default(true)
-        .describe('Wait for navigation to finish before returning (default true).'),
+      inputSchema: {
+        deviceName: z.string().describe('Device name, e.g. bcr_bot_1'),
+        fwd: z.number().describe('Forward displacement in robot frame (metres). Positive = forward.'),
+        lat: z.number().describe('Lateral displacement in robot frame (metres). Positive = left.'),
+        yaw_world: z
+          .number()
+          .describe('Desired heading at goal in world-frame degrees (same as send_pose_goal_agv yaw).'),
+        blocking: z
+          .boolean()
+          .optional()
+          .default(true)
+          .describe('Wait for navigation to finish before returning (default true).'),
+      },
     },
     async ({ deviceName, fwd, lat, yaw_world, blocking = true }) => {
       const pose = await getAGVPosition(deviceName);
@@ -516,24 +452,13 @@ Returns: { goal_x, goal_y, yaw_world, state, msg } — goal_x/goal_y are the com
           err.message?.includes('Timeout');
 
         if (!isTimeout || !blocking) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify(
-                  {
-                    goal_x,
-                    goal_y,
-                    yaw_world,
-                    state: 'error',
-                    msg: `API error: ${err.response?.data?.error ?? err.message}`,
-                  },
-                  null,
-                  2
-                ),
-              },
-            ],
-          };
+          return textResult({
+            goal_x,
+            goal_y,
+            yaw_world,
+            state: 'error',
+            msg: `API error: ${err.response?.data?.error ?? err.message}`,
+          });
         }
 
         let finalPos = { x: 0, y: 0, yaw: 0 };
@@ -557,47 +482,31 @@ Returns: { goal_x, goal_y, yaw_world, state, msg } — goal_x/goal_y are the com
       }
 
       if (result?.code === 103) {
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(
-                {
-                  goal_x,
-                  goal_y,
-                  yaw_world,
-                  state: 'aborted',
-                  msg: 'GoalError: code 103 — action aborted, obstacle or unreachable goal',
-                },
-                null,
-                2
-              ),
-            },
-          ],
-        };
+        return textResult({
+          goal_x,
+          goal_y,
+          yaw_world,
+          state: 'aborted',
+          msg: 'GoalError: code 103 — action aborted, obstacle or unreachable goal',
+        });
       }
 
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({ goal_x, goal_y, yaw_world, ...result }, null, 2),
-          },
-        ],
-      };
+      return textResult({ goal_x, goal_y, yaw_world, ...result });
     }
   );
 
-  server.tool(
+  server.registerTool(
     'get_agv_lidar',
-    `Call this to get a LIDAR distance scan for a specific robot. The response includes distances indexed by angle.
+    {
+      description: `Call this to get a LIDAR distance scan for a specific robot. The response includes distances indexed by angle.
     **Frame convention**: all angles are in **robot-frame** (0° = forward, 90° = left, 180°/−180° = rear, 270°/−90° = right — counter-clockwise positive). Raw readings are NOT world coordinates.
     Use it:
     - Before any pickup or proximity approach to confirm the path is clear
     - When the camera detects an object and you need to confirm distance and bearing
     - To verify a sector is free before moving`,
-    {
-      deviceName: z.string().describe('Device name to get lidar data from'),
+      inputSchema: {
+        deviceName: z.string().describe('Device name to get lidar data from'),
+      },
     },
     async ({ deviceName }) => {
       const result = await apiGet(
@@ -610,14 +519,7 @@ Returns: { goal_x, goal_y, yaw_world, state, msg } — goal_x/goal_y are the com
       console.log('get_agv_lidar result:', result);
       const msg = parseLidarScan(result);
       console.log('Parsed Lidar Scan:', msg);
-      return {
-        content: [
-          {
-            type: 'text',
-            text: msg,
-          },
-        ],
-      };
+      return textResult(msg);
     }
   );
 }

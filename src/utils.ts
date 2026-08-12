@@ -66,4 +66,13 @@ async function apiGetBinary(path: string, params: any = {}) {
   }
 }
 
-export { apiPost, apiGet, apiGetBinary };
+function textResult(data: unknown) {
+  const text = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+  return { content: [{ type: 'text' as const, text }] };
+}
+
+function errorResult(data: unknown) {
+  return { ...textResult(data), isError: true as const };
+}
+
+export { apiPost, apiGet, apiGetBinary, textResult, errorResult };

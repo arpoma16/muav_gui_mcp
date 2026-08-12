@@ -1,12 +1,9 @@
 import { z } from 'zod';
 import {
   PositionXYZSchema,
-  PositionArraySchema,
+  PositionXYZArraySchema,
   WaypointBaseSchema,
   RouteAttributesSchema,
-  ObstacleSchema,
-  ObstacleZonesSchema,
-  AABBSchema,
   OriginGlobalSchema,
 } from './common.js';
 import { ObstacleModelEntrySchema } from './missions.js';
@@ -14,14 +11,19 @@ import { ObstacleModelEntrySchema } from './missions.js';
 // Waypoint Schemas (for collision validation)
 // ============================================================================
 
-const CollisionWaypointSchema = z.object({
+
+//  id: z.string().describe(`Unique identifier for the waypoint describe in next format "route_id:type:relevant_info_for_type:"
+//    type=inspection "route_id:inspection:target_id:waypoint_index:rotation:altitude"
+//    example: "route_1:inspection:turbine_A1:01:90deg:level_midel"
+//     type=transit  "route_id:transit:from:to:number" example: "route_1:transit:turbine_A1:turbine_A2:01"`),
+const WaypointXYZSchema = z.object({
   type: z.enum(['inspection', 'transit', 'takeoff', 'landing']).describe('Type of waypoint'),
   target_id: z
     .string()
     .optional()
     .describe('Identifier of the target element (required for inspection waypoints)'),
-  notes: z.string().optional().describe('Additional notes for this waypoint'),
-  pos: PositionArraySchema.or(PositionXYZSchema).describe('Position in local XYZ coordinates'),
+  description: z.string().describe('short description of the waypoint aim, example: "inspection of turbine A1, waypoint 01" or "transit from turbine A1 to turbine A2, waypoint 01"'),
+  pos: PositionXYZArraySchema,//or PositionXYZSchema
   ...WaypointBaseSchema,
 });
 
@@ -34,7 +36,7 @@ const CollisionRouteSchema = z.object({
   description: z.string().optional().describe('Route description example: "inspection of Windturbine A1, A2, A3 starting from the base station  of UAV 1 , visiting  four by each turbine at  hum height of 20 meters"'),
   uav: z.string().describe('UAV identifier'),
   attributes: RouteAttributesSchema,
-  wp: z.array(CollisionWaypointSchema).describe('Array of waypoints'),
+  wp: z.array(WaypointXYZSchema).describe('Array of waypoints'),
 });
 
 // ============================================================================
@@ -44,8 +46,8 @@ const CollisionRouteSchema = z.object({
 const CollisionMissionSchema = z
   .object({
     description: z.string().optional().describe('Mission description'),
-    route: z.array(CollisionRouteSchema).describe('Array of routes to validate'),
     global_origin: OriginGlobalSchema,
+    route: z.array(CollisionRouteSchema).describe('Array of routes to validate'),
   })
   .describe('Mission data structure for collision validation');
 
@@ -54,12 +56,22 @@ const CollisionMissionSchema = z
 // ============================================================================
 
 export const ValidateCollisionsInputSchema = {
+  chat_id: z.string().describe('The main chat identifier'),
   mission: CollisionMissionSchema.describe('Mission data with routes and waypoints to validate'),
   collision_objects: z
     .array(ObstacleModelEntrySchema)
     .describe(
       'All physical objects in the scene that require collision checking. ' +
         'MUST include: (1) obstacles to avoid (buildings, trees, etc.), AND (2) inspection targets (turbines, panels, etc.) '
+    ),
+  is_final_attempt: z
+    .boolean()
+    .optional()
+    .describe(
+      'Set to true only on the last allowed refinement iteration (MAX_VALIDATION_ITERATIONS reached). ' +
+        'When true and the mission is still invalid, the mission is persisted as-is and the parent agent ' +
+        'is notified of the failure with the saved plan ID and the full validation report, instead of ' +
+        'leaving the parent chat waiting indefinitely.'
     ),
 };
 
@@ -128,13 +140,3 @@ export interface CollisionResolutionResult {
   validation: MissionValidationResult;
 }
 
-// Export schemas for use in tools
-export {
-  ObstacleSchema,
-  CollisionMissionSchema,
-  CollisionRouteSchema,
-  CollisionWaypointSchema,
-  PositionXYZSchema,
-  AABBSchema,
-  ObstacleZonesSchema,
-};

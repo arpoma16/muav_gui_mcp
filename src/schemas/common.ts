@@ -12,10 +12,13 @@ export const PositionXYZSchema = z
   })
   .describe('Local position coordinates in meters');
 
-export const PositionArraySchema = z
+export const PositionXYZArraySchema = z
   .array(z.number())
   .length(3)
-  .describe('Position array [x, y, z] in meters');
+  .refine(coords => coords[2] >= 0, {
+    message: 'Altitude must be non-negative',
+  })
+  .describe('Position array [x, y, z in meters x+East, y+North, z+Up]');
 
 export const OriginGlobalSchema = z
   .object({
@@ -34,6 +37,29 @@ export const OriginGlobalSchema = z
     alt: z.number().describe('Origin altitude in meters'),
   })
   .describe('Global origin for local XYZ coordinates');
+
+export const PositionGeoArraySchema = z
+  .array(z.number())
+  .length(3)
+  .refine(coords => coords[0] >= -90 && coords[0] <= 90, {
+    message: 'Latitude must be between -90 and 90',
+  })
+  .refine(coords => coords[1] >= -180 && coords[1] <= 180, {
+    message: 'Longitude must be between -180 and 180',
+  })
+  .refine(coords => coords[2] >= 0, {
+    message: 'Altitude must be non-negative',
+  })
+  .describe('Position array [latitude, longitude, altitude in meters from ground]');
+
+export const PositionGeoSchema = z
+  .object({
+    lat: z.number().describe('Latitude in decimal degrees'),
+    lng: z.number().describe('Longitude in decimal degrees'),
+    alt: z.number().describe('Altitude in meters, default to 0 if not specified'),
+  })
+  .describe('Geographic location');
+
 
 // ============================================================================
 // Waypoint Base Schema
@@ -71,59 +97,3 @@ export const RouteAttributesSchema = z
   })
   .describe('Flight attributes and modes');
 
-// ============================================================================
-// Obstacle Schemas
-// ============================================================================
-
-export const ObstacleZonesSchema = z
-  .object({
-    exclusion_zone: z
-      .string()
-      .describe('Exclusion zone description (e.g., "cylinder: radius=15m, height=120m")'),
-    caution_zone: z
-      .string()
-      .describe('Caution zone description (e.g., "cylinder: radius=25m, height=130m")'),
-    safe_zone: z.string().describe('Safe zone description (e.g., "beyond 30m radius")'),
-  })
-  .describe('Zone definitions around the obstacle');
-
-export const AABBSchema = z
-  .object({
-    shape_type: z
-      .literal('aabb')
-      .describe('Use "aabb" for boxy/rectangular objects (e.g., buildings)'),
-    min_point: PositionXYZSchema.describe('Minimum corner of the bounding box'),
-    max_point: PositionXYZSchema.describe('Maximum corner of the bounding box'),
-  })
-  .describe('Axis-aligned bounding box for quick collision checks');
-
-export const verticalAxisCilinderSchema = z
-  .object({
-    shape_type: z
-      .literal('cylinder')
-      .describe('Use "cylinder" for tall/rounded objects (e.g., wind turbines, trees)'),
-    center: PositionXYZSchema.describe('Center of the cylinder base'),
-    radius: z.number().describe('Radius of the cylinder in meters'),
-    height: z.number().describe('Height of the cylinder in meters'),
-  })
-  .describe('Vertical axis-aligned cylinder for collision detection');
-
-export const ObstacleSchema = z
-  .object({
-    name: z.string().describe('Obstacle identifier (e.g., "turbine_1", "building_A")'),
-    type: z
-      .string()
-      .describe('Obstacle type (e.g., "windTurbine", "building", "tree", "powerLine")'),
-    position: PositionXYZSchema.describe('Center position of the obstacle'),
-    shape: z
-      .discriminatedUnion('shape_type', [AABBSchema, verticalAxisCilinderSchema])
-      .describe(
-        'Shape used for collision detection. Pick "aabb" for boxy objects like buildings, ' +
-          'or "cylinder" for tall rounded objects like wind turbines or trees.'
-      ),
-    metadata: z
-      .string()
-      .optional()
-      .describe('Additional contextual information about the obstacle'),
-  })
-  .describe('Obstacle definition for collision detection');

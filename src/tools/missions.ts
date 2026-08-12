@@ -1,15 +1,35 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { apiGet, apiPost } from '../utils.js';
+import { apiGet, apiPost, textResult, errorResult } from '../utils.js';
+import { z } from 'zod';
 import {
   MissionSchemaXYZ,
   filteredMissionSchema,
   markedStepSchema,
-  completeMissionSchema,
   showMissionSchema,
   submitMissionPlanSchema,
 } from '../schemas/missions.js';
 import { ValidateCollisionsInputSchema } from '../schemas/collision.js';
 import { encode } from '@toon-format/toon';
+
+async function persistAndNotifyParent(
+  chat_id: string,
+  mission: any,
+  toolName: string,
+  status: string,
+  description: string,
+  extraPayload: Record<string, unknown> = {}
+) {
+  const missionGeodetic = await apiPost('/missions/convert/xyz-to-geodetic', { version: '3', ...mission });
+  const savedMissionPlan = await apiPost('/missions/plans', { missionData: missionGeodetic });
+  await apiPost(`/chat/subagents/${chat_id}/inject`, {
+    toolName,
+    status,
+    description,
+    payload: { missionPlanId: savedMissionPlan.id, ...extraPayload },
+  });
+  return savedMissionPlan;
+}
+
 export function registerMissionTools(server: McpServer) {
   console.log('[MISSIONS] Registering mission tools...');
 
@@ -26,85 +46,121 @@ export function registerMissionTools(server: McpServer) {
   //   };
   // });
 
-  server.tool(
+  server.registerTool(
     'mark_step_complete',
-    `Mark a logical mission-planning step as completed when no physical tool call is needed.
-    Advances the MISSION PLANNING STATUS to the next step.`,
-    markedStepSchema,
+    {
+      description: `Mark a logical mission-planning step as completed when no physical tool call is needed.Advances the MISSION PLANNING STATUS to the next step.`,
+      inputSchema: markedStepSchema,
+    },
     async args => {
       console.log('[MARK_STEP_COMPLETE] Tool called with args:', args);
       const { stepId, reasoning_summary } = args;
       console.log(
         `[MARK_STEP_COMPLETE] Step ${stepId} marked as complete with summary: ${reasoning_summary}`
       );
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `SUCCESS. Step ${stepId} marked as complete. You can now move to the next step.`,
-          },
-        ],
-      };
+      return textResult(`SUCCESS. Step ${stepId} marked as complete. You can now move to the next step.`);
     }
   );
 
-  server.tool(
+  server.registerTool(
     'request_mission_plan',
-    `Submit pre-collected and filtered data to the mission planner sub-agent.
+    {
+      description: `Submit pre-collected and filtered data to the mission planner sub-agent.
     REQUIRES: target elements from get_registered_objects, drone info from get_devices/get_fleet_telemetry, and obstacle data.
     Do NOT call this tool without first gathering all required data through the appropriate tools.
     The mission planner will return a complete mission plan suitable for visualization and loading to the UAV.
     If returning "planning mission start" or similar, the planner accepted the request and is working asynchronously.
     Wait for the next response before calling this tool again.
     `,
-    filteredMissionSchema,
+      inputSchema: {
+        chat_id: z.string().describe('chat identifier'),
+        user_request: z.string().describe('The intent of the user request that led to this mission'),
+        mission_strategy: z
+          .string()
+          .describe(
+            'Name of the mission strategy to be used for planning (e.g., "circular", "linear", "grid", "custom")'
+          ),
+        mission_strategy_description: z.string().describe(
+          `Explain clear how the mission should be executed based on the user's request and the available data. For example, "visit each target in a circular pattern starting from the nearest base"`
+          ),
+        targets_count: z.number().describe('Number of targets to inspect'),
+        targets: z
+            .array(z.object({
+              id: z.string().describe('Unique identifier of the element to inspect'),
+              name: z.string().describe('Name of the element to inspect'),
+              type: z.string().describe('Type of the element to inspect'),
+              group: z.string().describe('Group Name'),}))
+            .describe('List of elements to inspect '),
+        devices_available: z
+              .array(z.object({
+                id: z.string().describe('Device identifier'),
+                name: z.string().describe('Device name'),
+                category: z.string().describe('Device category/type'),
+                battery_level: z.number().describe('Battery level percentage'),}))
+              .describe('List of devices that will be used for the mission '),
+      },
+    },
     async args => {
       console.log('[REQUEST_MISSION_PLAN] Tool called');
-      const { chat_id } = args as any;
+      const { chat_id, user_request, mission_strategy, mission_strategy_description, targets_count, targets, devices_available } = args as any;
 
-      // Step 1: convert geodetic briefing → XYZ
-      const missionDataXYZ = await apiPost('/missions/convert/geodetic-to-xyz', { ...args });
+      try {
+        // Step 1: convert geodetic briefing → XYZ
+        const missionDataXYZ = await apiPost('/missions/convert/geodetic-to-xyz', { ...args });
 
-      // Step 2: build the planner prompt and launch subagent
-      const userMessage = `Execute the MISSION PLANNING SEQUENCE with this data for ${missionDataXYZ.user_context?.user_request ?? 'the requested mission'} :
+        // Step 2: build the planner prompt and launch subagent
+        const userMessage = `Execute the MISSION PLANNING SEQUENCE for solve the user request
+      ${user_request}  using a ${mission_strategy} strategy following the description: ${mission_strategy_description}.
 
 ## global_origin_coordinates
 ${JSON.stringify(missionDataXYZ.global_origin)}
 ## Devices Information
-${encode(missionDataXYZ.drone_information)}
+${encode(missionDataXYZ.devices)}
 ## Elements to Inspect
-${encode(missionDataXYZ.target_elements)}
+${encode(missionDataXYZ.targets)}
 ## obstacles Information
-${encode(missionDataXYZ.obstacle_elements)}
-## Mission Requirements
-${encode(missionDataXYZ.mission_requirements)}`;
+${encode(missionDataXYZ.obstacles)}
+## boundaries the devices must work into the mission area
+${encode(missionDataXYZ.boundaries)}`;
 
-      const origin = missionDataXYZ.global_origin;
-      const contextInstructions = origin
-        ? `- global_origin_coordinates: ${JSON.stringify(origin)} (lat, lng in decimal degrees)\n- coordinate_system: Cartesian coordinates (ENU - East/North/Up in meters)\n- yaw_reference: Angle in degrees, 0 degrees = North (+Y), 90° = East (+X), ±180° = South (-Y), -90° = West (-X). Range: [-180°, 180°]`
-        : '';
+        const origin = missionDataXYZ.global_origin;
+        const contextInstructions = origin
+          ? `- global_origin_coordinates: ${JSON.stringify(origin)} (lat, lng in decimal degrees)\n- coordinate_system: Cartesian coordinates (ENU - East/North/Up in meters)\n- yaw_reference: Angle in degrees, 0 degrees = North (+Y), 90° = East (+X), ±180° = South (-Y), -90° = West (-X). Range: [-180°, 180°]`
+          : '';
 
-      await apiPost('/chat/subagents', {
-        mainChatId: chat_id,
-        agentType: 'planner',
-        userMessage,
-        contextInstructions,
-      });
+        const sessionParams = { // for the future, if we want to pass additional context to the sub-agent
+          parentChatId: chat_id,
+          globalOrigin: origin,
+          targetCount: targets_count ,
+          targetIds: targets.map((e: any) => e.id),
+        };
 
-      return {
-        content: [{ type: 'text', text: 'Planning mission started. Wait for the planner sub-agent response.' }],
-      };
+        const subagentResponse = await apiPost('/chat/subagents', {
+          mainChatId: chat_id,
+          agentType: 'planner',
+          userMessage,
+          contextInstructions,
+        });
+
+        return textResult('Planning mission started. Wait for the planner sub-agent response.');
+      } catch (error: any) {
+        const serverMessage = error?.response?.data?.error ?? error?.message ?? 'Unknown error';
+        console.error('[REQUEST_MISSION_PLAN] Error:', serverMessage);
+        return errorResult(`Error requesting mission plan: ${serverMessage}`);
+      }
     }
   );
 
   const MAX_ROUTE_IMBALANCE_RATIO = 2.0;
 
-  server.tool(
+  server.registerTool(
     'submit_mission_plan',
-    `Submit the complete multi-UAV inspection mission plan, covering obstacle modeling through route ordering (Steps 1-5).
+    {
+      description: `Submit the complete multi-UAV inspection mission plan, covering obstacle modeling through route ordering (Steps 1-5).
     Step 6 (collision validation/refinement) is handled separately in a follow-up tool call.
     The plan is validated for coverage (no omitted/fabricated targets), assignment self-consistency, and route balance before being accepted.`,
-    submitMissionPlanSchema,
+      inputSchema: submitMissionPlanSchema,
+    },
     async args => {
       console.log('[SUBMIT_MISSION_PLAN] Tool called');
       const { chat_id, expected_target_ids, step3_assignment } = args;
@@ -135,64 +191,13 @@ ${encode(missionDataXYZ.mission_requirements)}`;
 
       if (errors.length > 0) {
         console.log('[SUBMIT_MISSION_PLAN] Validation failed:', errors);
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `REJECTED. Fix the following issues and resubmit:\n- ${errors.join('\n- ')}`,
-            },
-          ],
-          isError: true,
-        };
+        return errorResult(`REJECTED. Fix the following issues and resubmit:\n- ${errors.join('\n- ')}`);
       }
 
       console.log(`[SUBMIT_MISSION_PLAN] Plan accepted for chat ${chat_id}`);
-      return {
-        content: [
-          {
-            type: 'text',
-            text: 'SUCCESS. Mission plan (Steps 1-5) accepted. Proceed to Step 6 (collision validation).',
-          },
-        ],
-      };
-    }
-  );
-
-  server.tool(
-    'complete_mission',
-    `Submit the mission XYZ created by the planner sub-agent.
-    Requires a fully validated mission with waypoints in local XYZ coordinates (meters).`,
-    completeMissionSchema,
-    async args => {
-      const { chat_id, missionDataXYZ, status, description } = args as any;
-      const missionWithVersion = { version: '3', ...missionDataXYZ };
-      console.log('[COMPLETE_MISSION] Tool called');
-      try {
-        // Step 1: convert XYZ → geodetic
-        const missionGeodetic = await apiPost('/missions/convert/xyz-to-geodetic', missionWithVersion);
-
-        // Step 2: persist the geodetic mission plan
-        const saved = await apiPost('/missions/plans', { missionData: missionGeodetic });
-        const missionPlanId = saved.id;
-
-        // Step 3: inject result into main chat and resume it
-        await apiPost(`/chat/subagents/${chat_id}/inject`, {
-          toolName: 'request_mission_plan',
-          status,
-          description,
-          payload: { missionPlanId },
-        });
-
-        return {
-          content: [{ type: 'text', text: 'OK Mission received and accepted.' }],
-        };
-      } catch (error: any) {
-        const serverMessage = error?.response?.data?.error ?? error?.message ?? 'Unknown error';
-        return {
-          content: [{ type: 'text', text: `ERROR submitting mission: ${serverMessage}` }],
-          isError: true,
-        };
-      }
+      return textResult(
+        'SUCCESS. Mission plan (Steps 1-5) accepted. Proceed to Step 6 (collision validation).'
+      );
     }
   );
 
@@ -214,47 +219,34 @@ ${encode(missionDataXYZ.mission_requirements)}`;
   //   }
   // );
 
-  server.tool(
+  server.registerTool(
     'show_mission_xyz',
-    `Display an XYZ mission plan on the platform map for user review.
-    Waypoints must use local XYZ coordinates (meters). All routes belong in a single mission.`,
     {
-      missionDataXYZ: MissionSchemaXYZ.describe('Complete Mission data structure'),
+      description: `Display an XYZ mission plan on the platform map for user review.
+    Waypoints must use local XYZ coordinates (meters). All routes belong in a single mission.`,
+      inputSchema: {
+        missionDataXYZ: MissionSchemaXYZ.describe('Complete Mission data structure'),
+      },
     },
     async args => {
       try {
         const { missionDataXYZ } = args;
         const missionWithVersion = { version: '3', ...missionDataXYZ };
         const result = await apiPost('/missions/showXYZ', missionWithVersion);
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify({ result }, null, 2),
-            },
-          ],
-        };
+        return textResult({ result });
       } catch (error: any) {
         console.error('Error:', error);
-
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `Error creating mission: ${error.message}`,
-            },
-          ],
-          isError: true,
-        };
+        return errorResult(`Error creating mission: ${error.message}`);
       }
     }
   );
 
-  server.tool(
+  server.registerTool(
     'show_mission_to_user',
-    `Display a GPS mission plan.
-    Call this after mission creation to visualize the result.`,
-    showMissionSchema,
+    {
+      description: `Display mission plan. Call after mission creation to visualize the result.`,
+      inputSchema: showMissionSchema,
+    },
     async args => {
       console.log('\n\n=== CREATE_MISSION HANDLER STARTED ===');
       console.log('Raw args:', args);
@@ -266,14 +258,7 @@ ${encode(missionDataXYZ.mission_requirements)}`;
 
         const result = await apiGet(`/missions/plans/show/${missionPlanid}`);
 
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify({ result, description: 'Mission showed successfully' }, null, 2),
-            },
-          ],
-        };
+        return textResult({ result, description: 'Mission showed successfully' });
       } catch (error: any) {
         console.error('\n\n!!! ERROR IN CREATE_MISSION !!!');
         console.error('Error:', error);
@@ -281,71 +266,89 @@ ${encode(missionDataXYZ.mission_requirements)}`;
         console.error('Error stack:', error.stack);
         console.error('=================================\n');
 
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `Error creating mission: ${error.message}`,
-            },
-          ],
-          isError: true,
-        };
+        return errorResult(`Error creating mission: ${error.message}`);
       }
     }
   );
 
 
   // ============================================================================
-  // Collision Detection Tools
+  // Validation Tools (Collision Detection and Resolution)
   // ============================================================================
 
-  server.tool(
-    'validate_mission_collisions',
-    `Critically validates a multi-route XYZ mission against a 3D obstacle database. 
+  server.registerTool(
+    'validate_mission',
+    {
+      description: `Critically validates a multi-route XYZ mission against a 3D obstacle database.
     Use this tool as a mandatory safety check before finalizing any flight plan.
-    
+    This is also the FINAL tool call of the mission — if the mission is valid, it is automatically
+    persisted and sent to the parent agent. There is no separate "complete mission" step.
+
     The tool detects:
-    1. HARD COLLISIONS: Physical intersections with obstacles (includes obstacle name, exact XYZ coordinates, and penetration depth in meters).
-    2. PROXIMITY WARNINGS: Safety buffer breaches.
-    
+    1. COLLISIONS with obstacles: Physical intersections with obstacles (includes obstacle name, exact XYZ coordinates, and penetration depth in meters).
+    2. Collisions between UAVs.
+    3. ROUTE VIOLATIONS: Any route segments that exceed the defined operational boundaries or violate UAV-specific flight constraints.
+    4. MISSION INTEGRITY: Ensures all targets are covered, no duplicates exist, and all routes are self-consistent.
+
     Input: Must contain all mission routes in a single batch.
-    Output: A detailed diagnostic report. If 'isError' is true, the mission MUST be rejected or recalculated based on the specific failing segments provided.`,
-    ValidateCollisionsInputSchema,
+    Output: A detailed diagnostic report. If 'isError' is true, the mission MUST be rejected or recalculated based on the specific failing segments provided.
+
+    Set is_final_attempt=true only when calling this on the last allowed refinement iteration
+    (MAX_VALIDATION_ITERATIONS reached). In that case, even if the mission is still invalid, it is
+    persisted as-is and the parent agent is notified of the failure — do not silently give up without
+    calling this tool one last time with the flag set, or the parent chat will wait forever.`,
+      inputSchema: ValidateCollisionsInputSchema,
+    },
     async args => {
       console.log('[VALIDATE_COLLISIONS] Tool called');
-      try {
-        const { mission, collision_objects } = args;
-        const result = await apiPost('/missions/validate', {
-          mission,
-          collision_objects,
-        });
-        console.log('[VALIDATE_COLLISIONS] API returned, preparing response...');
-        const statusPrefix = result.valid
-          ? '✅ MISSION VALID: No collisions detected.\n'
-          : '❌ MISSION INVALID: Collisions detected. See details below:\n';
+      const { chat_id, mission, collision_objects, is_final_attempt } = args;
 
-        let response = {
+      let result;
+      try {
+        result = await apiPost('/missions/validate', { mission, collision_objects });
+      } catch (error: any) {
+        console.error('[VALIDATE_COLLISIONS] Error validating:', error);
+        return errorResult(`Error validating mission collisions: ${error.message}`);
+      }
+
+      if (!result.valid && !is_final_attempt) {
+        const statusPrefix = '❌ MISSION INVALID: Collisions detected. See details below:\n';
+        return textResult({
           valid: result.valid,
           collisions: result.totalCollisions,
           report: statusPrefix + result.report,
-        };
-        return {
-          content: [{ type: 'text', text: JSON.stringify(response, null, 2) }],
-        };
-      } catch (error: any) {
-        console.error('[VALIDATE_COLLISIONS] Error:', error);
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `Error validating mission collisions: ${error.message}`,
-            },
-          ],
-          isError: true,
-        };
+        });
       }
+
+      const status = result.valid ? 'valid' : 'failed';
+      const description = result.valid
+        ? 'Mission validated successfully'
+        : 'Mission planning exhausted its refinement iterations and still has unresolved collisions';
+
+      let savedMissionPlan;
+      try {
+        savedMissionPlan = await persistAndNotifyParent(chat_id, mission, 'validate_mission', status, description, {
+          validationReport: result.report,
+          totalCollisions: result.totalCollisions,
+        });
+      } catch (error: any) {
+        console.error('[VALIDATE_COLLISIONS] Error persisting/notifying:', error);
+        return errorResult(
+          `Mission ${result.valid ? 'validated OK' : 'validation failed on the final attempt'} but failed to persist and notify the parent agent: ${error.message}. Call validate_mission again to retry.`
+        );
+      }
+
+      const statusPrefix = result.valid
+        ? `MISSION valid, completed mission generation with planID ${savedMissionPlan.id}, mission sent to Parent Agent\n`
+        : `❌ MISSION INVALID after exhausting refinement iterations. Saved as-is with planID ${savedMissionPlan.id} and reported to Parent Agent.\n`;
+      return textResult({
+        valid: result.valid,
+        collisions: result.totalCollisions,
+        report: statusPrefix + result.report,
+      });
     }
   );
+  
 
   // server.tool(
   //   'resolve_mission_collisions',

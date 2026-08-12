@@ -82,19 +82,26 @@ Environment variables (via `.env` or process environment):
 ### Adding New Tools
 
 1. Create tool file in `src/tools/` following existing pattern
-2. Use `server.tool(name, description, zodSchema, handler)` from MCP SDK
+2. Use `server.registerTool(name, { description, inputSchema }, handler)` from MCP SDK (`server.tool(...)` is deprecated)
 3. Register in `src/tools/index.ts` via `registerXTools(server)`
 4. Use `apiGet`/`apiPost` helpers for backend communication
 
 ### Tool Handler Structure
 
 ```typescript
-server.tool('tool_name', 'Tool description', { param: z.string().describe('Param description') }, async ({ param }) => {
-  const result = await apiGet('/endpoint');
-  return {
-    content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-  };
-});
+server.registerTool(
+  'tool_name',
+  {
+    description: 'Tool description',
+    inputSchema: { param: z.string().describe('Param description') },
+  },
+  async ({ param }) => {
+    const result = await apiGet('/endpoint');
+    return {
+      content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+    };
+  }
+);
 ```
 
 ## Dependencies
