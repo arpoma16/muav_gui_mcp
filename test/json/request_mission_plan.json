@@ -1,0 +1,29 @@
+{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "method": "tools/call",
+  "params": {
+    "name": "request_mission_plan",
+    "arguments": {
+      "chat_id": "chat_1786463606363_9gsvycd",
+      "user_request": "Inspect the entire wind farm using all available UAVs to get a general assessment of its condition",
+      "mission_strategy": "circular",
+      "mission_strategy_description": "Perform a circular inspection around each wind turbine to get a general assessment. This involves 4 points around each element at 0°, 90°, 180°, and 270° from the frontal position, at the vertical midpoint of the element.",
+      "targets_count": 8,
+      "targets": [
+        { "id": "1", "name": "A1", "type": "windTurbine", "group": "Line A" },
+        { "id": "2", "name": "A2", "type": "windTurbine", "group": "Line A" },
+        { "id": "3", "name": "A3", "type": "windTurbine", "group": "Line A" },
+        { "id": "4", "name": "A4", "type": "windTurbine", "group": "Line A" },
+        { "id": "5", "name": "B1", "type": "windTurbine", "group": "Line B" },
+        { "id": "6", "name": "B2", "type": "windTurbine", "group": "Line B" },
+        { "id": "7", "name": "B3", "type": "windTurbine", "group": "Line B" },
+        { "id": "8", "name": "B4", "type": "windTurbine", "group": "Line B" }
+      ],
+      "devices_available": [
+        { "id": "2", "name": "uav_1", "category": "px4_ros2", "battery_level": 100 },
+        { "id": "3", "name": "uav_2", "category": "px4_ros2", "battery_level": 100 }
+      ]
+    }
+  }
+}
