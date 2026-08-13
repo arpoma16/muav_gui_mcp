@@ -128,18 +128,20 @@ ${encode(missionDataXYZ.boundaries)}`;
           ? `- global_origin_coordinates: ${JSON.stringify(origin)} (lat, lng in decimal degrees)\n- coordinate_system: Cartesian coordinates (ENU - East/North/Up in meters)\n- yaw_reference: Angle in degrees, 0 degrees = North (+Y), 90° = East (+X), ±180° = South (-Y), -90° = West (-X). Range: [-180°, 180°]`
           : '';
 
-        const sessionParams = { // for the future, if we want to pass additional context to the sub-agent
+        const contextParams = {
           parentChatId: chat_id,
           globalOrigin: origin,
-          targetCount: targets_count ,
+          targetCount: targets_count,
           targetIds: targets.map((e: any) => e.id),
         };
 
         const subagentResponse = await apiPost('/chat/subagents', {
-          mainChatId: chat_id,
+          parentChatId: chat_id,
           agentType: 'planner',
           userMessage,
           contextInstructions,
+          contextParams,
+          parentToolName: 'request_mission_plan',
         });
 
         return textResult('Planning mission started. Wait for the planner sub-agent response.');
