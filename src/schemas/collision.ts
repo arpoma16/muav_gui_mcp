@@ -16,13 +16,21 @@ import { ObstacleModelEntrySchema } from './missions.js';
 //    type=inspection "route_id:inspection:target_id:waypoint_index:rotation:altitude"
 //    example: "route_1:inspection:turbine_A1:01:90deg:level_midel"
 //     type=transit  "route_id:transit:from:to:number" example: "route_1:transit:turbine_A1:turbine_A2:01"`),
+const WaypointTypeSchema = z.preprocess(
+  val => (typeof val === 'string' ? val.trim().toLowerCase().replace(/[^a-z]/g, '') : val),
+  z.enum(['inspection', 'transit', 'takeoff', 'landing'])
+).describe('Type of waypoint');
+
 const WaypointXYZSchema = z.object({
-  type: z.enum(['inspection', 'transit', 'takeoff', 'landing']).describe('Type of waypoint'),
-  target_id: z
+  type: WaypointTypeSchema,
+  target_name: z
     .string()
     .optional()
-    .describe('Identifier of the target element (required for inspection waypoints)'),
-  description: z.string().describe('short description of the waypoint aim, example: "inspection of turbine A1, waypoint 01" or "transit from turbine A1 to turbine A2, waypoint 01"'),
+    .describe('Target name to waypoint inspect (required for inspection waypoints)'),
+  notes: z
+    .string()
+    .optional()
+    .describe('memotenical notes for this waypoint'),
   pos: PositionXYZArraySchema,//or PositionXYZSchema
   ...WaypointBaseSchema,
 });
@@ -34,7 +42,7 @@ const WaypointXYZSchema = z.object({
 const CollisionRouteSchema = z.object({
   name: z.string().describe('Route name identifier'),
   description: z.string().optional().describe('Route description example: "inspection of Windturbine A1, A2, A3 starting from the base station  of UAV 1 , visiting  four by each turbine at  hum height of 20 meters"'),
-  uav: z.string().describe('UAV identifier'),
+  uav: z.string().describe('Device name'),
   attributes: RouteAttributesSchema,
   wp: z.array(WaypointXYZSchema).describe('Array of waypoints'),
 });
@@ -56,7 +64,8 @@ const CollisionMissionSchema = z
 // ============================================================================
 
 export const ValidateCollisionsInputSchema = {
-  chat_id: z.string().describe('The main chat identifier'),
+  chat_id: z.string().describe('The current chat identifier'),
+  target_ids: z.array(z.string()).describe('Target identifiers to validate the mission against'),
   mission: CollisionMissionSchema.describe('Mission data with routes and waypoints to validate'),
   collision_objects: z
     .array(ObstacleModelEntrySchema)

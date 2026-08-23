@@ -18,8 +18,13 @@ const WaypointGeoSchema = z.object({
   ...WaypointBaseSchema,
 });
 
+const WaypointTypeSchema = z.preprocess(
+  val => (typeof val === 'string' ? val.trim().toLowerCase().replace(/[^a-z]/g, '') : val),
+  z.enum(['inspection', 'transit', 'takeoff', 'landing'])
+).describe('Type of waypoint');
+
 const WaypointXYZSchema = z.object({
-  type: z.enum(['inspection', 'transit', 'takeoff', 'landing']).describe('Type of waypoint'),
+  type: WaypointTypeSchema,
   notes: z.string().optional().describe('Additional notes or instructions for this waypoint'),
   pos: PositionXYZArraySchema,
   ...WaypointBaseSchema,
@@ -197,12 +202,11 @@ const markedStepSchema = {
 // Mission plan submission schema (Steps 1-5)
 // ============================================================================
 
-const XYSchema = z.object({ x: z.number(), y: z.number() });
-
 const ObstacleModelEntrySchema = z
   .object({
-    obstacle_id: z.string().describe('Identifier of the obstacle'),
-    obstacle_name: z.string().describe('Name of the obstacle'),
+    obstacle_name: z
+      .string()
+      .describe('Human-readable name of the obstacle/target, e.g. "A1", "B3" — same name used everywhere else in the plan'),
     geometry_type: z.enum(['circle', 'rectangle']).describe('Geometry type used to model the obstacle'),
     position: PositionXYZSchema.describe(
       'Horizontal center (x, y) and base/ground level (z) of the obstacle. ' +
@@ -254,9 +258,8 @@ const Step1ObstacleModelSchema = z
 
 const ClusterSchema = z
   .object({
-    drone_id: z.string().describe('Identifier of the drone assigned to this cluster'),
-    target_ids: z.array(z.string()).describe('Identifiers of the targets in this cluster'),
-    centroid: XYSchema.partial().optional().describe('Centroid of the cluster'),
+    drone_name: z.string().describe('Name of the drone assigned to this cluster, e.g. "uav_1"'),
+    target_names: z.array(z.string()).describe('Names of the targets in this cluster, e.g. ["A1", "A2"]'),
   })
   .describe('Single cluster of targets grouped for a drone');
 
@@ -268,8 +271,8 @@ const Step2ClusteringSchema = z
 
 const AssignmentSchema = z
   .object({
-    drone_id: z.string().describe('Identifier of the assigned drone'),
-    target_ids: z.array(z.string()).describe('Identifiers of the targets assigned to this drone'),
+    drone_name: z.string().describe('Name of the assigned drone, e.g. "uav_1"'),
+    target_names: z.array(z.string()).describe('Names of the targets assigned to this drone'),
   })
   .describe('Single drone-to-target assignment');
 
@@ -282,34 +285,59 @@ const Step3AssignmentSchema = z
   })
   .describe('Step 3: assignment');
 
-const PlanWaypointSchema = z
+const TargetWaypointEntrySchema = z
   .object({
-    waypoint_id: z.string().describe('Identifier of the waypoint'),
-    drone_id: z.string().describe('Identifier of the drone this waypoint belongs to'),
-    target_id: z.string().describe('Identifier of the target this waypoint inspects'),
-    position: PositionXYZSchema.partial().describe('Position of the waypoint'),
-    mutable: z.boolean().describe('Whether this waypoint can be reordered/optimized downstream'),
+    label: z
+      .string()
+      .describe('Cardinal/position label for this waypoint within its target group, e.g. "Front", "Right", "Ring1-North"'),
+    position: PositionXYZSchema.describe('Full x, y, z position of the waypoint — always required, never partial'),
+    yaw: z.number().describe('Yaw in degrees, 0=North, 90=East'),
   })
-  .describe('Single mission waypoint');
+  .describe('Single inspection waypoint within a target group, unordered — visit order is decided in Step 5');
+
+const TargetWaypointGroupSchema = z
+  .object({
+    target_name: z.string().describe('Name of the target this group of waypoints inspects'),
+    waypoints: z
+      .array(TargetWaypointEntrySchema)
+      .describe('Unordered set of inspection waypoints ringing this target, per the mission strategy'),
+  })
+  .describe('All inspection waypoints for a single target, before visit-order and entry/exit are decided');
+
+const TakeoffLandingSchema = z
+  .object({
+    drone_name: z.string().describe('Name of the drone'),
+    takeoff: PositionXYZSchema.describe('Takeoff waypoint position'),
+    landing: PositionXYZSchema.describe('Landing waypoint position'),
+  })
+  .describe('Takeoff and landing positions for a single drone');
 
 const Step4WaypointsSchema = z
   .object({
-    waypoints: z.array(PlanWaypointSchema).describe('List of waypoints'),
+    takeoff_landing: z.array(TakeoffLandingSchema).describe('One entry per drone'),
+    target_groups: z.array(TargetWaypointGroupSchema).describe('One entry per target, full waypoint geometry'),
   })
   .describe('Step 4: waypoint generation');
 
+const OrderedTargetSchema = z
+  .object({
+    target_name: z.string().describe('Name of the target, matching a target_groups entry from step4_waypoints'),
+    ordered_labels: z
+      .array(z.string())
+      .describe(
+        'The waypoint labels from this target\'s step4_waypoints group, in visit order (entry first, exit last) — ' +
+          'e.g. ["Front", "Right", "Back", "Left"]'
+      ),
+  })
+  .describe('Visit order of one target\'s waypoints within a route');
+
 const PlanRouteSchema = z
   .object({
-    drone_id: z.string().describe('Identifier of the drone this route belongs to'),
-    ordered_waypoint_ids: z
-      .array(z.string())
-      .describe('Ordered list of waypoint IDs defining the route'),
+    drone_name: z.string().describe('Name of the drone this route belongs to'),
+    ordered_targets: z
+      .array(OrderedTargetSchema)
+      .describe('Visit order of targets for this drone, between Takeoff and Landing (implicit at both ends)'),
     total_twc: z.number().describe('Total time-weighted cost of the route'),
-    iterations_applied: z
-      .number()
-      .int()
-      .optional()
-      .describe('Nearest-neighbor + 2-opt passes used'),
   })
   .describe('Single ordered route for a drone');
 
@@ -320,11 +348,10 @@ const Step5RouteSchema = z
   .describe('Step 5: route ordering');
 
 const submitMissionPlanSchema = {
-  chat_id: z.string().describe('Chat identifier of the planning session'),
-  expected_target_ids: z
+  expected_target_names: z
     .array(z.string())
     .describe(
-      'Full set of inspection target IDs that MUST be covered by step3_assignment. Used to validate plan coverage (no omitted or fabricated targets).'
+      'Full set of inspection target names that MUST be covered by step3_assignment. Used to validate plan coverage (no omitted or fabricated targets).'
     ),
   step1_obstacle_model: Step1ObstacleModelSchema,
   step2_clustering: Step2ClusteringSchema,

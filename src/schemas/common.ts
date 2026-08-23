@@ -70,6 +70,7 @@ export const WaypointBaseSchema = {
     .number()
     .min(-180)
     .max(180)
+    .default(0)
     .describe('Yaw angle in degrees -180 to 180, 0 is North, 90 is East, -90 is West (optional)'),
   // speed: z.number().optional().describe('Speed at waypoint in m/s (optional)'),
   // gimbal: z.number().optional().describe('Gimbal pitch angle in degrees (optional)'),
@@ -87,10 +88,11 @@ export const WaypointBaseSchema = {
 export const RouteAttributesSchema = z
   .object({
     // max_vel: z.number().describe('Maximum velocity in m/s'),
-    idle_vel: z.number().describe('Idle velocity in m/s'),
-    // mode_yaw: z
-    //   .number()
-    //   .describe('Yaw mode (0-3). 0: Auto, 1: lock, 2: RC control, 3: waypoint yaw control heading'),
+    idle_vel: z.number().describe('Cruise speed in m/s'),
+    mode_yaw: z
+      .number()
+      .default(3)
+      .describe('Yaw mode (0-3). 0: Auto, 1: lock, 2: RC control, 3: waypoint yaw control heading'),
     // mode_gimbal: z.number().describe('Gimbal mode (0-2)'),
     // mode_trace: z.number().describe('Trace mode (0-2)'),
     // mode_landing: z.number().describe('Landing mode (0-2)'),
