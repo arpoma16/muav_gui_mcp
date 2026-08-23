@@ -83,7 +83,7 @@ export function registerMissionTools(server: McpServer) {
         mission_strategy_description: z.string().describe(
           `Explain clear how the mission should be executed based on the user's request and the available data. For example, "visit each target in a circular pattern starting from the nearest base"`
           ),
-        targets_count: z.number().describe('Number of targets to inspect'),
+        targets_length: z.number().describe('Number of targets to inspect'),
         targets: z
             .array(z.object({
               id: z.string().describe('Unique identifier of the element to inspect'),
@@ -91,22 +91,45 @@ export function registerMissionTools(server: McpServer) {
               type: z.string().describe('Type of the element to inspect'),
               group: z.string().describe('Group Name'),}))
             .describe('List of elements to inspect '),
-        devices_available: z
+        selected_devices: z
               .array(z.object({
                 id: z.string().describe('Device identifier'),
                 name: z.string().describe('Device name'),
                 category: z.string().describe('Device category/type'),
                 battery_level: z.number().describe('Battery level percentage'),}))
-              .describe('List of devices that will be used for the mission '),
+              .describe(
+                  'The subset of devices YOU deliberately selected for this mission after applying the online-status, proximity and workload filters. NOT the full fleet, NOT every online device — only the ones that will actually fly. Every device listed here expands the mission bounding box, and a device far from the targets can push the mission past the maximum allowed span and reject the whole plan.'
+              ),
       },
     },
     async args => {
       console.log('[REQUEST_MISSION_PLAN] Tool called');
-      const { chat_id, user_request, mission_strategy, mission_strategy_description, targets_count, targets, devices_available } = args as any;
+      const {
+        chat_id,
+        user_request,
+        mission_strategy,
+        mission_strategy_description,
+        targets_length,
+        targets,
+        selected_devices,
+      } = args;
+
+      if (targets_length !== targets.length) {
+        console.error(
+          `[REQUEST_MISSION_PLAN] targets_length mismatch: declared ${targets_length}, received ${targets.length}`
+        );
+        return errorResult(
+          `REJECTED. targets_length (${targets_length}) does not match the number of targets provided (${targets.length}). ` +
+            `Re-check the targets you gathered from get_registered_objects and resubmit with a consistent count.`
+        );
+      }
+
+      const paramsToConvert = { selected_devices, targets };
 
       try {
         // Step 1: convert geodetic briefing → XYZ
-        const missionDataXYZ = await apiPost('/missions/convert/geodetic-to-xyz', { ...args });
+        // this call  function convertMissionBriefingToXYZ in ../multiuav_gcs/server/models/mission/coordinateConverter.js
+        const missionDataXYZ = await apiPost('/missions/convert/geodetic-to-xyz', paramsToConvert);
 
         // Step 2: build the planner prompt and launch subagent
         const userMessage = `Execute the MISSION PLANNING SEQUENCE for solve the user request
@@ -125,13 +148,13 @@ ${encode(missionDataXYZ.boundaries)}`;
 
         const origin = missionDataXYZ.global_origin;
         const contextInstructions = origin
-          ? `- global_origin_coordinates: ${JSON.stringify(origin)} (lat, lng in decimal degrees)\n- coordinate_system: Cartesian coordinates (ENU - East/North/Up in meters)\n- yaw_reference: Angle in degrees, 0 degrees = North (+Y), 90° = East (+X), ±180° = South (-Y), -90° = West (-X). Range: [-180°, 180°]`
+          ? `- global_origin_coordinates: ${JSON.stringify(origin)} (lat, lng in decimal degrees)\n
+            - target_ids: ${missionDataXYZ.targets.map((e: any) => e.id).join(', ')}`
           : '';
 
         const contextParams = {
-          parentChatId: chat_id,
           globalOrigin: origin,
-          targetCount: targets_count,
+          targetCount: targets_length,
           targetIds: targets.map((e: any) => e.id),
         };
 
@@ -144,7 +167,7 @@ ${encode(missionDataXYZ.boundaries)}`;
           parentToolName: 'request_mission_plan',
         });
 
-        return textResult('Planning mission started. Wait for the planner sub-agent response.');
+        return textResult('Planning mission started. No missionPlanId exists yet and none will exist until the [SUBAGENT_RESULT] message arrives. Do not invent one, do not call any tool requiring it, just tell the user the plan is generating and stop.');
       } catch (error: any) {
         const serverMessage = error?.response?.data?.error ?? error?.message ?? 'Unknown error';
         console.error('[REQUEST_MISSION_PLAN] Error:', serverMessage);
@@ -165,23 +188,23 @@ ${encode(missionDataXYZ.boundaries)}`;
     },
     async args => {
       console.log('[SUBMIT_MISSION_PLAN] Tool called');
-      const { chat_id, expected_target_ids, step3_assignment } = args;
+      const { expected_target_names, step3_assignment } = args;
 
       const errors: string[] = [];
 
-      const assignedIds = new Set(step3_assignment.assignments.flatMap(a => a.target_ids));
-      const expectedIds = new Set(expected_target_ids);
+      const assignedNames = new Set(step3_assignment.assignments.flatMap(a => a.target_names));
+      const expectedNames = new Set(expected_target_names);
 
-      const missing = [...expectedIds].filter(id => !assignedIds.has(id));
-      const extra = [...assignedIds].filter(id => !expectedIds.has(id));
+      const missing = [...expectedNames].filter(name => !assignedNames.has(name));
+      const extra = [...assignedNames].filter(name => !expectedNames.has(name));
       if (missing.length > 0) {
         errors.push(`Omission: targets not assigned: ${missing.join(', ')}`);
       }
       if (extra.length > 0) {
-        errors.push(`Fabrication: unknown target IDs: ${extra.join(', ')}`);
+        errors.push(`Fabrication: unknown target names: ${extra.join(', ')}`);
       }
 
-      if (step3_assignment.n_assigned !== assignedIds.size) {
+      if (step3_assignment.n_assigned !== assignedNames.size) {
         errors.push('n_assigned field does not match actual assignment count');
       }
 
@@ -196,30 +219,12 @@ ${encode(missionDataXYZ.boundaries)}`;
         return errorResult(`REJECTED. Fix the following issues and resubmit:\n- ${errors.join('\n- ')}`);
       }
 
-      console.log(`[SUBMIT_MISSION_PLAN] Plan accepted for chat ${chat_id}`);
+      console.log(`[SUBMIT_MISSION_PLAN] Plan accepted for chat`);
       return textResult(
         'SUCCESS. Mission plan (Steps 1-5) accepted. Proceed to Step 6 (collision validation).'
       );
     }
   );
-
-  // server.tool(
-  //   'send_to_verification_chat',
-  //   `Only use if you have a mission plan with waypoints in  XYZ coordinates (meters).`,
-  //   validateMissionSchema,
-  //   async (args) => {
-  //     console.log('[send_to_verification_chat] Tool called with args:', args);
-  //     const result = await apiPost('/chat/verification_mission', { ...args });
-  //     return {
-  //       content: [
-  //         {
-  //           type: 'text',
-  //           text: JSON.stringify(result, null, 2),
-  //         },
-  //       ],
-  //     };
-  //   }
-  // );
 
   server.registerTool(
     'show_mission_xyz',
@@ -303,18 +308,18 @@ ${encode(missionDataXYZ.boundaries)}`;
     },
     async args => {
       console.log('[VALIDATE_COLLISIONS] Tool called');
-      const { chat_id, mission, collision_objects, is_final_attempt } = args;
+      const { chat_id,target_ids, mission, collision_objects, is_final_attempt } = args;
 
       let result;
       try {
-        result = await apiPost('/missions/validate', { mission, collision_objects });
+        // this call  function validateCollisions in ../multiuav_gcs/server/controllers/mission.js
+        result = await apiPost('/missions/validate', { mission, collision_objects, target_ids });
       } catch (error: any) {
         console.error('[VALIDATE_COLLISIONS] Error validating:', error);
         return errorResult(`Error validating mission collisions: ${error.message}`);
       }
-
       if (!result.valid && !is_final_attempt) {
-        const statusPrefix = '❌ MISSION INVALID: Collisions detected. See details below:\n';
+        const statusPrefix = '❌ MISSION INVALID See details below:\n';
         return textResult({
           valid: result.valid,
           collisions: result.totalCollisions,
@@ -329,7 +334,7 @@ ${encode(missionDataXYZ.boundaries)}`;
 
       let savedMissionPlan;
       try {
-        savedMissionPlan = await persistAndNotifyParent(chat_id, mission, 'validate_mission', status, description, {
+        savedMissionPlan = await persistAndNotifyParent(chat_id, mission, 'request_mission_plan', status, description, {
           validationReport: result.report,
           totalCollisions: result.totalCollisions,
         });
@@ -341,7 +346,7 @@ ${encode(missionDataXYZ.boundaries)}`;
       }
 
       const statusPrefix = result.valid
-        ? `MISSION valid, completed mission generation with planID ${savedMissionPlan.id}, mission sent to Parent Agent\n`
+        ? `MISSION valid, completed mission generation with planID ${savedMissionPlan.id} and reported to Parent Agent\n`
         : `❌ MISSION INVALID after exhausting refinement iterations. Saved as-is with planID ${savedMissionPlan.id} and reported to Parent Agent.\n`;
       return textResult({
         valid: result.valid,
