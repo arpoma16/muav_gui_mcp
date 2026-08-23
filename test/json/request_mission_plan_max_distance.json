@@ -1,0 +1,38 @@
+{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "method": "tools/call",
+  "params": {
+    "name": "request_mission_plan",
+    "arguments": 
+    {
+      "chat_id": "chat_1787069643594_mnbmijb",
+      "mission_strategy_description": "Detailed inspection for the north face of building 2 using a sweep pattern, with the camera perpendicular to the surface and maintaining a constant safety distance.",
+      "targets": [
+        {
+          "group": "Elements",
+          "name": "building 2",
+          "id": "27",
+          "type": "building_short"
+        }
+      ],
+      "selected_devices": [
+        {
+          "category": "px4_ros2",
+          "name": "uav_1",
+          "battery_level": 100,
+          "id": "2"
+        },
+        {
+          "id": "3",
+          "category": "px4_ros2",
+          "battery_level": 100,
+          "name": "uav_2"
+        }
+      ],
+      "targets_count": 1,
+      "user_request": "Inspect the north face of the smaller building",
+      "mission_strategy": "detailed"
+    }
+  }
+}

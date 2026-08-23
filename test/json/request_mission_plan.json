@@ -20,7 +20,7 @@
         { "id": "7", "name": "B3", "type": "windTurbine", "group": "Line B" },
         { "id": "8", "name": "B4", "type": "windTurbine", "group": "Line B" }
       ],
-      "devices_available": [
+      "selected_devices": [
         { "id": "2", "name": "uav_1", "category": "px4_ros2", "battery_level": 100 },
         { "id": "3", "name": "uav_2", "category": "px4_ros2", "battery_level": 100 }
       ]

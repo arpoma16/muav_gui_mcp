@@ -1,0 +1,614 @@
+{
+  "jsonrpc": "2.0",
+  "id": 6,
+  "method": "tools/call",
+  "params": {
+    "name": "validate_mission",
+    "arguments": {
+      "chat_id": "1",
+      "target_ids": ["1", "2", "3", "4", "5", "6", "7", "8"],
+      "mission": {
+        "global_origin": {
+          "lat": 41.6874632178564,
+          "alt": 0,
+          "lng": -8.84779191736185
+        },
+        "description": "Wind farm inspection. Circular strategy (70m radius) to avoid R_SAFE penetrations. Ordered adjacent sequence to avoid center crossing.",
+        "route": [
+          {
+            "attributes": {
+              "idle_vel": 5
+            },
+            "name": "uav_1_route",
+            "description": "uav_1 route: Targets A4, B4, B3, A3. Start North cluster. Adjacent sequencing.",
+            "uav": "uav_1",
+            "wp": [
+              {
+                "type": "takeoff",
+                "yaw": 0,
+                "pos": [
+                  -8.95,
+                  63.81,
+                  5
+                ],
+                "description": "Takeoff uav_1"
+              },
+              {
+                "pos": [
+                  -1007.03,
+                  311.22,
+                  54
+                ],
+                "description": "A4 inspection point 1 (S) at 70m radius",
+                "type": "inspection",
+                "yaw": 0,
+                "target_id": "4"
+              },
+              {
+                "description": "A4 inspection point 2 (E) at 70m radius",
+                "yaw": -90,
+                "type": "inspection",
+                "target_id": "4",
+                "pos": [
+                  -937.03,
+                  381.22,
+                  54
+                ]
+              },
+              {
+                "yaw": 180,
+                "description": "A4 inspection point 3 (N) at 70m radius",
+                "type": "inspection",
+                "pos": [
+                  -1007.03,
+                  451.22,
+                  54
+                ],
+                "target_id": "4"
+              },
+              {
+                "target_id": "4",
+                "yaw": 90,
+                "type": "inspection",
+                "description": "A4 inspection point 4 (W) at 70m radius",
+                "pos": [
+                  -1077.03,
+                  381.22,
+                  54
+                ]
+              },
+              {
+                "target_id": "8",
+                "yaw": -90,
+                "description": "B4 inspection point 1 (E) at 70m radius",
+                "type": "inspection",
+                "pos": [
+                  -1223.78,
+                  380.36,
+                  54
+                ]
+              },
+              {
+                "target_id": "8",
+                "description": "B4 inspection point 2 (N) at 70m radius",
+                "yaw": 180,
+                "type": "inspection",
+                "pos": [
+                  -1293.78,
+                  450.36,
+                  54
+                ]
+              },
+              {
+                "yaw": 90,
+                "target_id": "8",
+                "type": "inspection",
+                "description": "B4 inspection point 3 (W) at 70m radius",
+                "pos": [
+                  -1363.78,
+                  380.36,
+                  54
+                ]
+              },
+              {
+                "pos": [
+                  -1293.78,
+                  310.36,
+                  54
+                ],
+                "type": "inspection",
+                "target_id": "8",
+                "description": "B4 inspection point 4 (S) at 70m radius",
+                "yaw": 0
+              },
+              {
+                "description": "B3 inspection point 1 (N) at 70m radius",
+                "yaw": 180,
+                "target_id": "7",
+                "pos": [
+                  -1291.78,
+                  223.15,
+                  54
+                ],
+                "type": "inspection"
+              },
+              {
+                "pos": [
+                  -1221.78,
+                  153.15,
+                  54
+                ],
+                "target_id": "7",
+                "description": "B3 inspection point 2 (E) at 70m radius",
+                "type": "inspection",
+                "yaw": -90
+              },
+              {
+                "pos": [
+                  -1291.78,
+                  83.15,
+                  54
+                ],
+                "description": "B3 inspection point 3 (S) at 70m radius",
+                "type": "inspection",
+                "yaw": 0,
+                "target_id": "7"
+              },
+              {
+                "pos": [
+                  -1361.78,
+                  153.15,
+                  54
+                ],
+                "type": "inspection",
+                "target_id": "7",
+                "description": "B3 inspection point 4 (W) at 70m radius",
+                "yaw": 90
+              },
+              {
+                "pos": [
+                  -1077.61,
+                  151.6,
+                  54
+                ],
+                "description": "A3 inspection point 1 (W) at 70m radius",
+                "yaw": 90,
+                "type": "inspection",
+                "target_id": "3"
+              },
+              {
+                "target_id": "3",
+                "description": "A3 inspection point 2 (S) at 70m radius",
+                "pos": [
+                  -1007.61,
+                  81.6,
+                  54
+                ],
+                "yaw": 0,
+                "type": "inspection"
+              },
+              {
+                "yaw": -90,
+                "type": "inspection",
+                "target_id": "3",
+                "description": "A3 inspection point 3 (E) at 70m radius",
+                "pos": [
+                  -937.61,
+                  151.6,
+                  54
+                ]
+              },
+              {
+                "type": "inspection",
+                "target_id": "3",
+                "description": "A3 inspection point 4 (N) at 70m radius",
+                "pos": [
+                  -1007.61,
+                  221.6,
+                  54
+                ],
+                "yaw": 180
+              },
+              {
+                "type": "landing",
+                "pos": [
+                  -8.95,
+                  63.81,
+                  5
+                ],
+                "yaw": 0,
+                "description": "Landing uav_1"
+              }
+            ]
+          },
+          {
+            "name": "uav_2_route",
+            "uav": "uav_2",
+            "wp": [
+              {
+                "type": "takeoff",
+                "description": "Takeoff uav_2",
+                "yaw": 0,
+                "pos": [
+                  8.95,
+                  -63.81,
+                  5
+                ]
+              },
+              {
+                "pos": [
+                  -931.45,
+                  -300.1,
+                  54
+                ],
+                "type": "inspection",
+                "description": "A1 inspection point 1 (E) at 70m radius",
+                "target_id": "1",
+                "yaw": -90
+              },
+              {
+                "yaw": 180,
+                "target_id": "1",
+                "description": "A1 inspection point 2 (N) at 70m radius",
+                "type": "inspection",
+                "pos": [
+                  -1001.45,
+                  -230.1,
+                  54
+                ]
+              },
+              {
+                "type": "inspection",
+                "description": "A1 inspection point 3 (W) at 70m radius",
+                "pos": [
+                  -1071.45,
+                  -300.1,
+                  54
+                ],
+                "yaw": 90,
+                "target_id": "1"
+              },
+              {
+                "yaw": 0,
+                "type": "inspection",
+                "description": "A1 inspection point 4 (S) at 70m radius",
+                "target_id": "1",
+                "pos": [
+                  -1001.45,
+                  -370.1,
+                  54
+                ]
+              },
+              {
+                "type": "inspection",
+                "pos": [
+                  -1225.15,
+                  -304.18,
+                  54
+                ],
+                "yaw": -90,
+                "target_id": "5",
+                "description": "B1 inspection point 1 (E) at 70m radius"
+              },
+              {
+                "type": "inspection",
+                "pos": [
+                  -1295.15,
+                  -234.18,
+                  54
+                ],
+                "yaw": 180,
+                "description": "B1 inspection point 2 (N) at 70m radius",
+                "target_id": "5"
+              },
+              {
+                "target_id": "5",
+                "description": "B1 inspection point 3 (W) at 70m radius",
+                "pos": [
+                  -1365.15,
+                  -304.18,
+                  54
+                ],
+                "type": "inspection",
+                "yaw": 90
+              },
+              {
+                "target_id": "5",
+                "pos": [
+                  -1295.15,
+                  -374.18,
+                  54
+                ],
+                "type": "inspection",
+                "description": "B1 inspection point 4 (S) at 70m radius",
+                "yaw": 0
+              },
+              {
+                "target_id": "6",
+                "yaw": 0,
+                "description": "B2 inspection point 1 (S) at 70m radius",
+                "pos": [
+                  -1292.41,
+                  -126.48,
+                  54
+                ],
+                "type": "inspection"
+              },
+              {
+                "type": "inspection",
+                "yaw": 90,
+                "description": "B2 inspection point 2 (W) at 70m radius",
+                "target_id": "6",
+                "pos": [
+                  -1362.41,
+                  -56.48,
+                  54
+                ]
+              },
+              {
+                "yaw": 180,
+                "type": "inspection",
+                "target_id": "6",
+                "description": "B2 inspection point 3 (N) at 70m radius",
+                "pos": [
+                  -1292.41,
+                  13.52,
+                  54
+                ]
+              },
+              {
+                "pos": [
+                  -1222.41,
+                  -56.48,
+                  54
+                ],
+                "target_id": "6",
+                "type": "inspection",
+                "description": "B2 inspection point 4 (E) at 70m radius",
+                "yaw": -90
+              },
+              {
+                "description": "A2 inspection point 1 (W) at 70m radius",
+                "yaw": 90,
+                "pos": [
+                  -1075.54,
+                  -46.96,
+                  54
+                ],
+                "target_id": "2",
+                "type": "inspection"
+              },
+              {
+                "yaw": 0,
+                "description": "A2 inspection point 2 (S) at 70m radius",
+                "type": "inspection",
+                "target_id": "2",
+                "pos": [
+                  -1005.54,
+                  -116.96,
+                  54
+                ]
+              },
+              {
+                "yaw": -90,
+                "target_id": "2",
+                "type": "inspection",
+                "pos": [
+                  -935.54,
+                  -46.96,
+                  54
+                ],
+                "description": "A2 inspection point 3 (E) at 70m radius"
+              },
+              {
+                "yaw": 180,
+                "description": "A2 inspection point 4 (N) at 70m radius",
+                "target_id": "2",
+                "type": "inspection",
+                "pos": [
+                  -1005.54,
+                  23.04,
+                  54
+                ]
+              },
+              {
+                "type": "landing",
+                "yaw": 0,
+                "description": "Landing uav_2",
+                "pos": [
+                  8.95,
+                  -63.81,
+                  5
+                ]
+              }
+            ],
+            "attributes": {
+              "idle_vel": 5
+            },
+            "description": "uav_2 route: Targets A1, B1, B2, A2. Start South cluster. Adjacent sequencing."
+          }
+        ]
+      },
+      "collision_objects": [
+        {
+          "height": 108,
+          "dimensions": {
+            "radius": 28
+          },
+          "safety_margin": 20,
+          "obstacle_id": "1",
+          "geometry_type": "circle",
+          "position": {
+            "x": -1001.45,
+            "y": -300.1,
+            "z": 0
+          },
+          "yaw": 0,
+          "obstacle_name": "A1"
+        },
+        {
+          "position": {
+            "x": -1005.54,
+            "y": -46.96,
+            "z": 0
+          },
+          "height": 108,
+          "obstacle_name": "A2",
+          "obstacle_id": "2",
+          "geometry_type": "circle",
+          "safety_margin": 20,
+          "yaw": 0,
+          "dimensions": {
+            "radius": 28
+          }
+        },
+        {
+          "obstacle_name": "A3",
+          "height": 108,
+          "obstacle_id": "3",
+          "position": {
+            "z": 0,
+            "x": -1007.61,
+            "y": 151.6
+          },
+          "safety_margin": 20,
+          "dimensions": {
+            "radius": 28
+          },
+          "yaw": 0,
+          "geometry_type": "circle"
+        },
+        {
+          "obstacle_id": "4",
+          "obstacle_name": "A4",
+          "dimensions": {
+            "radius": 28
+          },
+          "yaw": 0,
+          "safety_margin": 20,
+          "height": 108,
+          "geometry_type": "circle",
+          "position": {
+            "z": 0,
+            "x": -1007.03,
+            "y": 381.22
+          }
+        },
+        {
+          "obstacle_id": "5",
+          "obstacle_name": "B1",
+          "dimensions": {
+            "radius": 28
+          },
+          "safety_margin": 20,
+          "position": {
+            "z": 0,
+            "x": -1295.15,
+            "y": -304.18
+          },
+          "height": 108,
+          "yaw": 0,
+          "geometry_type": "circle"
+        },
+        {
+          "yaw": 0,
+          "position": {
+            "z": 0,
+            "y": -56.48,
+            "x": -1292.41
+          },
+          "height": 108,
+          "obstacle_name": "B2",
+          "obstacle_id": "6",
+          "dimensions": {
+            "radius": 28
+          },
+          "safety_margin": 20,
+          "geometry_type": "circle"
+        },
+        {
+          "position": {
+            "z": 0,
+            "x": -1291.78,
+            "y": 153.15
+          },
+          "yaw": 0,
+          "height": 108,
+          "obstacle_name": "B3",
+          "geometry_type": "circle",
+          "dimensions": {
+            "radius": 28
+          },
+          "obstacle_id": "7",
+          "safety_margin": 2
+        },
+        {
+          "safety_margin": 20,
+          "yaw": 0,
+          "position": {
+            "x": -1293.78,
+            "y": 380.36,
+            "z": 0
+          },
+          "geometry_type": "circle",
+          "obstacle_id": "8",
+          "height": 108,
+          "dimensions": {
+            "radius": 28
+          },
+          "obstacle_name": "B4"
+        },
+        {
+          "position": {
+            "z": 0,
+            "y": 68.54,
+            "x": 229.2
+          },
+          "yaw": 0,
+          "geometry_type": "rectangle",
+          "safety_margin": 20,
+          "height": 15,
+          "obstacle_name": "Building_10",
+          "obstacle_id": "10",
+          "dimensions": {
+            "width": 10,
+            "length": 10
+          }
+        },
+        {
+          "position": {
+            "y": 28.19,
+            "x": 170.27,
+            "z": 0
+          },
+          "height": 15,
+          "yaw": 0,
+          "obstacle_id": "11",
+          "obstacle_name": "PowerTower_11",
+          "dimensions": {
+            "radius": 1.5
+          },
+          "geometry_type": "circle",
+          "safety_margin": 20
+        },
+        {
+          "obstacle_id": "12",
+          "height": 2,
+          "obstacle_name": "SolarPanel_12",
+          "geometry_type": "rectangle",
+          "position": {
+            "y": 54.44,
+            "x": 230.84,
+            "z": 0
+          },
+          "dimensions": {
+            "length": 20,
+            "width": 20
+          },
+          "safety_margin": 20,
+          "yaw": 0
+        }
+      ]  
+    }
+  }
+}

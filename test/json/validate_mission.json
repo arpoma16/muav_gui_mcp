@@ -1,287 +1,155 @@
 {
   "jsonrpc": "2.0",
-
   "id": 6,
-
   "method": "tools/call",
   "params": {
     "name": "validate_mission",
     "arguments": {
+      "chat_id": "1",
+      "target_ids": ["1", "2", "3", "4", "5", "6", "7", "8"],
       "mission": {
         "route": [
           {
             "attributes": {
               "idle_vel": 5
             },
-
             "wp": [
               {
                 "yaw": 180,
                 "pos": [-8.95,63.81,5],
-                "type": "takeoff"
+                "type": "takeoff",
+                "description" : ""
               },
               {
                 "target_id": "A4",
                 "type": "inspection",
-                "pos": [
-                  -932.03,
-                  381.22,
-                  54
-                ],
+                "description" : "",
+                "pos": [-932.03,381.22,54],
                 "yaw": -90
               },
               {
                 "type": "inspection",
-
-                "pos": [
-                  -1007.03,
-
-                  456.22,
-
-                  54
-                ],
-
+                "description" : "",
+                "pos": [-1007.03,456.22,54],
                 "yaw": 180,
-
                 "target_id": "A4"
               },
-
               {
                 "target_id": "A4",
-
-                "pos": [
-                  -1082.03,
-
-                  381.22,
-
-                  54
-                ],
-
+                "pos": [-1082.03, 381.22, 54],
                 "type": "inspection",
-
+                "description" : "",
                 "yaw": 90
               },
 
               {
                 "target_id": "A4",
-
-                "pos": [
-                  -1007.03,
-
-                  306.22,
-
-                  54
-                ],
-
+                "pos": [-1007.03,306.22,54],
                 "yaw": 0,
-
-                "type": "inspection"
+                "type": "inspection",
+                "description" : ""
               },
 
               {
                 "target_id": "A3",
-
                 "type": "inspection",
-
+                "description" : "",
                 "yaw": 180,
-
-                "pos": [
-                  -1007.61,
-
-                  226.6,
-
-                  54
-                ]
+                "pos": [-1007.61,226.6,54]
               },
-
               {
                 "target_id": "A3",
-
                 "yaw": 90,
-
-                "pos": [
-                  -1082.61,
-
-                  151.6,
-
-                  54
-                ],
-
-                "type": "inspection"
+                "pos": [-1082.61,151.6,54],
+                "type": "inspection",
+                "description" : ""
               },
 
               {
-                "pos": [
-                  -1007.61,
-
-                  76.6,
-
-                  54
-                ],
-
+                "pos": [-1007.61,76.6,54],
                 "type": "inspection",
-
+                "description" : "",
                 "target_id": "A3",
-
                 "yaw": 0
               },
 
               {
                 "target_id": "A3",
-
                 "yaw": -90,
-
                 "type": "inspection",
-
-                "pos": [
-                  -932.61,
-
-                  151.6,
-
-                  54
-                ]
+                "description" : "",
+                "pos": [-932.61,151.6,54]
               },
 
               {
-                "pos": [
-                  -1005.54,
-
-                  28.04,
-
-                  54
-                ],
-
+                "pos": [-1005.54,28.04,54],
                 "target_id": "A2",
-
                 "yaw": 180,
-
-                "type": "inspection"
+                "type": "inspection",
+                "description" : ""
               },
 
               {
-                "pos": [
-                  -1080.54,
-
-                  -46.96,
-
-                  54
-                ],
-
+                "pos": [-1080.54,-46.96,54],
                 "yaw": 90,
-
                 "target_id": "A2",
-
-                "type": "inspection"
+                "type": "inspection",
+                "description" : ""
               },
 
               {
                 "type": "inspection",
-
+                "description" : "",
                 "yaw": 0,
-
                 "target_id": "A2",
-
-                "pos": [
-                  -1005.54,
-
-                  -121.96,
-
-                  54
-                ]
+                "pos": [-1005.54,-121.96,54]
               },
 
               {
                 "target_id": "A2",
-
                 "yaw": -90,
-
                 "type": "inspection",
-
-                "pos": [
-                  -930.54,
-
-                  -46.96,
-
-                  54
-                ]
+                "description" : "",
+                "pos": [-930.54,-46.96,54]
               },
 
               {
-                "pos": [
-                  -1001.45,
-
-                  -225.1,
-
-                  54
-                ],
-
+                "pos": [-1001.45,-225.1,54],
                 "yaw": 180,
-
                 "type": "inspection",
-
+                "description" : "",
                 "target_id": "A1"
               },
 
               {
-                "pos": [
-                  -1076.45,
-
-                  -300.1,
-
-                  54
-                ],
-
+                "pos": [-1076.45,-300.1,54],
                 "yaw": 90,
-
                 "type": "inspection",
-
+                "description" : "",
                 "target_id": "A1"
               },
 
               {
                 "target_id": "A1",
-
                 "type": "inspection",
-
+                "description" : "",
                 "yaw": 0,
-
-                "pos": [
-                  -1001.45,
-
-                  -375.1,
-
-                  54
-                ]
+                "pos": [-1001.45,-375.1,54]
               },
 
               {
                 "type": "inspection",
-
+                "description" : "",
                 "target_id": "A1",
-
                 "yaw": -90,
-
-                "pos": [
-                  -926.45,
-
-                  -300.1,
-
-                  54
-                ]
+                "pos": [-926.45,-300.1,54]
               },
 
               {
                 "yaw": 180,
-
-                "pos": [
-                  -8.95,
-
-                  63.81,
-
-                  5
-                ],
-
-                "type": "landing"
+                "pos": [-8.95,63.81,5],
+                "type": "landing",
+                "description" : ""
               }
             ],
 
@@ -304,286 +172,144 @@
             "wp": [
               {
                 "type": "takeoff",
-
+                "description" : "",
                 "yaw": 0,
-
-                "pos": [
-                  8.95,
-
-                  -63.81,
-
-                  5
-                ]
+                "pos": [8.95,-63.81,5]
               },
 
               {
                 "type": "inspection",
-
+                "description" : "",
                 "yaw": 0,
-
-                "pos": [
-                  -1295.15,
-
-                  -379.18,
-
-                  54
-                ],
-
+                "pos": [-1295.15,-379.18,54],
                 "target_id": "B1"
               },
 
               {
-                "pos": [
-                  -1220.15,
-
-                  -304.18,
-
-                  54
-                ],
-
+                "pos": [-1220.15,-304.18,54],
                 "yaw": -90,
-
                 "target_id": "B1",
-
-                "type": "inspection"
+                "type": "inspection",
+                "description" : ""
               },
 
               {
                 "type": "inspection",
-
+                "description" : "",
                 "yaw": 180,
-
                 "target_id": "B1",
-
-                "pos": [
-                  -1295.15,
-
-                  -229.18,
-
-                  54
-                ]
+                "pos": [-1295.15,-229.18,54]
               },
 
               {
-                "pos": [
-                  -1370.15,
-
-                  -304.18,
-
-                  54
-                ],
-
+                "pos": [-1370.15,-304.18,54],
                 "target_id": "B1",
-
                 "yaw": 90,
-
-                "type": "inspection"
+                "type": "inspection",
+                "description" : ""
               },
 
               {
-                "pos": [
-                  -1292.41,
-
-                  -131.48,
-
-                  54
-                ],
-
+                "pos": [-1292.41,-131.48,54],
                 "yaw": 0,
-
                 "type": "inspection",
-
+                "description" : "",
                 "target_id": "B2"
               },
 
               {
                 "target_id": "B2",
-
                 "type": "inspection",
-
+                "description" : "",
                 "yaw": -90,
-
-                "pos": [
-                  -1217.41,
-
-                  -56.48,
-
-                  54
-                ]
+                "pos": [-1217.41,-56.48,54]
               },
 
               {
                 "yaw": 180,
-
-                "pos": [
-                  -1292.41,
-
-                  18.52,
-
-                  54
-                ],
-
+                "pos": [-1292.41,18.52,54],
                 "type": "inspection",
-
+                "description" : "",
                 "target_id": "B2"
               },
 
               {
                 "target_id": "B2",
-
                 "type": "inspection",
-
+                "description" : "",
                 "yaw": 90,
-
-                "pos": [
-                  -1367.41,
-
-                  -56.48,
-
-                  54
-                ]
+                "pos": [-1367.41,-56.48,54]
               },
 
               {
                 "target_id": "B3",
-
                 "type": "inspection",
-
+                "description" : "",
                 "yaw": 0,
-
-                "pos": [
-                  -1291.78,
-
-                  78.15,
-
-                  54
-                ]
+                "pos": [-1291.78,78.15,54]
               },
 
               {
-                "pos": [
-                  -1216.78,
-
-                  153.15,
-
-                  54
-                ],
-
+                "pos": [-1216.78,153.15,54],
                 "yaw": -90,
-
                 "type": "inspection",
-
+                "description" : "",
                 "target_id": "B3"
               },
 
               {
                 "target_id": "B3",
-
-                "pos": [
-                  -1291.78,
-
-                  228.15,
-
-                  54
-                ],
-
+                "pos": [-1291.78,228.15,54],
                 "type": "inspection",
-
+                "description" : "",
                 "yaw": 180
               },
 
               {
                 "type": "inspection",
-
+                "description" : "",
                 "target_id": "B3",
-
                 "yaw": 90,
-
-                "pos": [
-                  -1366.78,
-
-                  153.15,
-
-                  54
-                ]
+                "pos": [-1366.78,153.15,54]
               },
 
               {
                 "target_id": "B4",
-
                 "type": "inspection",
-
+                "description" : "",
                 "yaw": 0,
-
-                "pos": [
-                  -1293.78,
-
-                  305.36,
-
-                  54
-                ]
+                "pos": [-1293.78,305.36,54]
               },
 
               {
-                "pos": [
-                  -1218.78,
-
-                  380.36,
-
-                  54
-                ],
-
+                "pos": [-1218.78,380.36,54],
                 "yaw": -90,
-
                 "type": "inspection",
-
+                "description" : "",
                 "target_id": "B4"
               },
 
               {
                 "target_id": "B4",
-
                 "type": "inspection",
-
-                "pos": [
-                  -1293.78,
-
-                  455.36,
-
-                  54
-                ],
-
+                "description" : "",
+                "pos": [-1293.78,455.36,54],
                 "yaw": 180
               },
 
               {
                 "yaw": 90,
-
-                "pos": [
-                  -1368.78,
-
-                  380.36,
-
-                  54
-                ],
-
+                "pos": [-1368.78,380.36,54],
                 "type": "inspection",
-
+                "description" : "",
                 "target_id": "B4"
               },
 
               {
                 "type": "landing",
-
+                "description" : "",
                 "yaw": 0,
-
-                "pos": [
-                  8.95,
-
-                  -63.81,
-
-                  5
-                ]
+                "pos": [8.95,-63.81,5]
               }
             ],
 

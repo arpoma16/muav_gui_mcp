@@ -40,19 +40,6 @@ Mcp-Session-Id: {{initialize.response.headers.mcp-session-id}}
   "method": "tools/list"
 }
 
-### tools/call get_devices
-POST {{baseUrl}}
-Content-Type: application/json
-Accept: application/json, text/event-stream
-Mcp-Session-Id: {{initialize.response.headers.mcp-session-id}}
-
-{
-  "jsonrpc": "2.0",
-  "id": 3,
-  "method": "tools/call",
-  "params": { "name": "get_devices", "arguments": {} }
-}
-
 ### resources/list
 POST {{baseUrl}}
 Content-Type: application/json
@@ -61,8 +48,46 @@ Mcp-Session-Id: {{initialize.response.headers.mcp-session-id}}
 
 {
   "jsonrpc": "2.0",
-  "id": 4,
+  "id": 3,
   "method": "resources/list"
+}
+
+### tools/call get_devices
+POST {{baseUrl}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Mcp-Session-Id: {{initialize.response.headers.mcp-session-id}}
+
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": { "name": "get_devices", "arguments": {} }
+}
+
+### tools/call get_devices_telemetry
+POST {{baseUrl}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Mcp-Session-Id: {{initialize.response.headers.mcp-session-id}}
+
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": { "name": "get_fleet_telemetry", "arguments": {"device_ids":[1,2]} }
+}
+### tools/call get_registered_objects
+POST {{baseUrl}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Mcp-Session-Id: {{initialize.response.headers.mcp-session-id}}
+
+{
+  "jsonrpc": "2.0",
+  "id": 15,
+  "method": "tools/call",
+  "params": { "name": "get_registered_objects", "arguments": {} }
 }
 
 ### tools/call request_mission_plan
@@ -73,6 +98,15 @@ Mcp-Session-Id: {{initialize.response.headers.mcp-session-id}}
 
 < ./json/request_mission_plan.json
 
+### tools/call request_mission_plan force max distance error
+POST {{baseUrl}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Mcp-Session-Id: {{initialize.response.headers.mcp-session-id}}
+
+< ./json/request_mission_plan_max_distance.json
+
+
 ### tools/call validate_mission
 POST {{baseUrl}}
 Content-Type: application/json
@@ -81,3 +115,26 @@ Mcp-Session-Id: {{initialize.response.headers.mcp-session-id}}
 
 < ./json/validate_mission.json
 
+### tools/call validate_mission
+POST {{baseUrl}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Mcp-Session-Id: {{initialize.response.headers.mcp-session-id}}
+
+< ./json/validate_mission2_no_target2.json
+
+### tools/call validate_mission
+POST {{baseUrl}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Mcp-Session-Id: {{initialize.response.headers.mcp-session-id}}
+
+< ./json/validate_mission2_uav_collision.json
+
+### tools/call validate_mission
+POST {{baseUrl}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Mcp-Session-Id: {{initialize.response.headers.mcp-session-id}}
+
+< ./json/validate_mission3.json

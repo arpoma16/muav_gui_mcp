@@ -1,0 +1,579 @@
+{
+  "jsonrpc": "2.0",
+  "id": 6,
+  "method": "tools/call",
+  "params": {
+    "name": "validate_mission",
+    "arguments": {
+      "target_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
+      "mission": {
+        "global_origin": {
+          "alt": 0,
+          "lng": -8.84779191736185,
+          "lat": 41.6874632178564
+        },
+        "description": "Wind farm inspection. Circular strategy (70m radius). Optimized sequences (S-E-N-W etc.) to ensure collision-free transits and intra-group safety.",
+        "route": [
+          {
+            "name": "uav_1_route_v3",
+            "wp": [
+              {
+                "description": "Takeoff uav_1",
+                "pos": [
+                  -8.95,
+                  63.81,
+                  5
+                ],
+                "yaw": 0,
+                "type": "takeoff"
+              },
+              {
+                "yaw": 0,
+                "type": "inspection",
+                "pos": [
+                  -1007.03,
+                  311.22,
+                  54
+                ],
+                "description": "A4 P1 (S)",
+                "target_id": "4"
+              },
+              {
+                "type": "inspection",
+                "description": "A4 P2 (E)",
+                "pos": [
+                  -937.03,
+                  381.22,
+                  54
+                ],
+                "yaw": -90,
+                "target_id": "4"
+              },
+              {
+                "description": "A4 P3 (N)",
+                "target_id": "4",
+                "type": "inspection",
+                "yaw": 180,
+                "pos": [
+                  -1007.03,
+                  451.22,
+                  54
+                ]
+              },
+              {
+                "yaw": 90,
+                "pos": [
+                  -1077.03,
+                  381.22,
+                  54
+                ],
+                "description": "A4 P4 (W)",
+                "target_id": "4",
+                "type": "inspection"
+              },
+              {
+                "pos": [
+                  -1223.78,
+                  380.36,
+                  54
+                ],
+                "target_id": "8",
+                "description": "B4 P1 (E)",
+                "yaw": -90,
+                "type": "inspection"
+              },
+              {
+                "target_id": "8",
+                "type": "inspection",
+                "pos": [
+                  -1293.78,
+                  450.36,
+                  54
+                ],
+                "description": "B4 P2 (N)",
+                "yaw": 180
+              },
+              {
+                "pos": [
+                  -1363.78,
+                  380.36,
+                  54
+                ],
+                "target_id": "8",
+                "yaw": 90,
+                "description": "B4 P3 (W)",
+                "type": "inspection"
+              },
+              {
+                "pos": [
+                  -1293.78,
+                  310.36,
+                  54
+                ],
+                "type": "inspection",
+                "yaw": 0,
+                "description": "B4 P4 (S)",
+                "target_id": "8"
+              },
+              {
+                "type": "inspection",
+                "description": "B3 P1 (N)",
+                "target_id": "7",
+                "yaw": 180,
+                "pos": [
+                  -1291.78,
+                  223.15,
+                  54
+                ]
+              },
+              {
+                "description": "B3 P2 (W)",
+                "type": "inspection",
+                "yaw": 90,
+                "target_id": "7",
+                "pos": [
+                  -1361.78,
+                  153.15,
+                  54
+                ]
+              },
+              {
+                "type": "inspection",
+                "pos": [
+                  -1291.78,
+                  83.15,
+                  54
+                ],
+                "description": "B3 P3 (S)",
+                "target_id": "7",
+                "yaw": 0
+              },
+              {
+                "pos": [
+                  -1221.78,
+                  153.15,
+                  54
+                ],
+                "type": "inspection",
+                "target_id": "7",
+                "yaw": -90,
+                "description": "B3 P4 (E)"
+              },
+              {
+                "pos": [
+                  -8.95,
+                  63.81,
+                  5
+                ],
+                "description": "Landing uav_1",
+                "type": "landing",
+                "yaw": 0
+              }
+            ],
+            "uav": "uav_1",
+            "description": "uav_1 route: A4(S-E-N-W) -> B4(E-N-W-S) -> B3(N-W-S-E) -> A3(W-S-E-N)",
+            "attributes": {
+              "idle_vel": 5
+            }
+          },
+          {
+            "description": "uav_2 route: A1(S-E-N-W) -> B1(E-S-W-N) -> B2(S-W-N-E) -> A2(W-N-E-S)",
+            "wp": [
+              {
+                "yaw": 0,
+                "type": "takeoff",
+                "description": "Takeoff uav_2",
+                "pos": [
+                  8.95,
+                  -63.81,
+                  5
+                ]
+              },
+              {
+                "yaw": 0,
+                "target_id": "1",
+                "pos": [
+                  -1001.45,
+                  -370.1,
+                  54
+                ],
+                "description": "A1 P1 (S)",
+                "type": "inspection"
+              },
+              {
+                "type": "inspection",
+                "target_id": "1",
+                "yaw": -90,
+                "description": "A1 P2 (E)",
+                "pos": [
+                  -931.45,
+                  -300.1,
+                  54
+                ]
+              },
+              {
+                "description": "A1 P3 (N)",
+                "type": "inspection",
+                "target_id": "1",
+                "pos": [
+                  -1001.45,
+                  -230.1,
+                  54
+                ],
+                "yaw": 180
+              },
+              {
+                "type": "inspection",
+                "target_id": "1",
+                "pos": [
+                  -1071.45,
+                  -300.1,
+                  54
+                ],
+                "description": "A1 P4 (W)",
+                "yaw": 90
+              },
+              {
+                "target_id": "5",
+                "yaw": -90,
+                "description": "B1 P1 (E)",
+                "pos": [
+                  -1225.15,
+                  -304.18,
+                  54
+                ],
+                "type": "inspection"
+              },
+              {
+                "type": "inspection",
+                "target_id": "5",
+                "pos": [
+                  -1295.15,
+                  -374.18,
+                  54
+                ],
+                "yaw": 0,
+                "description": "B1 P2 (S)"
+              },
+              {
+                "yaw": 90,
+                "target_id": "5",
+                "type": "inspection",
+                "pos": [
+                  -1365.15,
+                  -304.18,
+                  54
+                ],
+                "description": "B1 P3 (W)"
+              },
+              {
+                "target_id": "5",
+                "type": "inspection",
+                "description": "B1 P4 (N)",
+                "pos": [
+                  -1295.15,
+                  -234.18,
+                  54
+                ],
+                "yaw": 180
+              },
+              {
+                "type": "inspection",
+                "pos": [
+                  -1292.41,
+                  -126.48,
+                  54
+                ],
+                "description": "B2 P1 (S)",
+                "target_id": "6",
+                "yaw": 0
+              },
+              {
+                "type": "inspection",
+                "target_id": "6",
+                "pos": [
+                  -1362.41,
+                  -56.48,
+                  54
+                ],
+                "description": "B2 P2 (W)",
+                "yaw": 90
+              },
+              {
+                "target_id": "6",
+                "description": "B2 P3 (N)",
+                "type": "inspection",
+                "yaw": 180,
+                "pos": [
+                  -1292.41,
+                  13.52,
+                  54
+                ]
+              },
+              {
+                "yaw": -90,
+                "pos": [
+                  -1222.41,
+                  -56.48,
+                  54
+                ],
+                "target_id": "6",
+                "description": "B2 P4 (E)",
+                "type": "inspection"
+              },
+              {
+                "pos": [
+                  -1075.54,
+                  -46.96,
+                  54
+                ],
+                "yaw": 90,
+                "target_id": "2",
+                "description": "A2 P1 (W)",
+                "type": "inspection"
+              },
+              {
+                "target_id": "2",
+                "type": "inspection",
+                "yaw": 180,
+                "description": "A2 P2 (N)",
+                "pos": [
+                  -1005.54,
+                  23.04,
+                  54
+                ]
+              },
+              {
+                "yaw": -90,
+                "description": "A2 P3 (E)",
+                "target_id": "2",
+                "type": "inspection",
+                "pos": [
+                  -935.54,
+                  -46.96,
+                  54
+                ]
+              },
+              {
+                "target_id": "2",
+                "pos": [
+                  -1005.54,
+                  -116.96,
+                  54
+                ],
+                "yaw": 0,
+                "type": "inspection",
+                "description": "A2 P4 (S)"
+              },
+              {
+                "yaw": 0,
+                "description": "Landing uav_2",
+                "type": "landing",
+                "pos": [
+                  8.95,
+                  -63.81,
+                  5
+                ]
+              }
+            ],
+            "attributes": {
+              "idle_vel": 5
+            },
+            "uav": "uav_2",
+            "name": "uav_2_route_v3"
+          }
+        ]
+      },
+      "chat_id": "chat_1786632345546_5c9evxw",
+      "collision_objects": [
+        {
+          "geometry_type": "circle",
+          "height": 108,
+          "yaw": 0,
+          "obstacle_id": "1",
+          "position": {
+            "z": 0,
+            "x": -1001.45,
+            "y": -300.1
+          },
+          "obstacle_name": "A1",
+          "dimensions": {
+            "radius": 28
+          },
+          "safety_margin": 20
+        },
+        {
+          "position": {
+            "y": -46.96,
+            "z": 0,
+            "x": -1005.54
+          },
+          "height": 108,
+          "safety_margin": 20,
+          "yaw": 0,
+          "dimensions": {
+            "radius": 28
+          },
+          "geometry_type": "circle",
+          "obstacle_name": "A2",
+          "obstacle_id": "2"
+        },
+        {
+          "yaw": 0,
+          "safety_margin": 20,
+          "height": 108,
+          "dimensions": {
+            "radius": 28
+          },
+          "position": {
+            "y": 151.6,
+            "x": -1007.61,
+            "z": 0
+          },
+          "obstacle_name": "A3",
+          "obstacle_id": "3",
+          "geometry_type": "circle"
+        },
+        {
+          "obstacle_id": "4",
+          "height": 108,
+          "yaw": 0,
+          "dimensions": {
+            "radius": 28
+          },
+          "geometry_type": "circle",
+          "obstacle_name": "A4",
+          "position": {
+            "x": -1007.03,
+            "z": 0,
+            "y": 381.22
+          },
+          "safety_margin": 20
+        },
+        {
+          "obstacle_name": "B1",
+          "height": 108,
+          "geometry_type": "circle",
+          "yaw": 0,
+          "position": {
+            "y": -304.18,
+            "x": -1295.15,
+            "z": 0
+          },
+          "safety_margin": 20,
+          "dimensions": {
+            "radius": 28
+          },
+          "obstacle_id": "5"
+        },
+        {
+          "geometry_type": "circle",
+          "yaw": 0,
+          "dimensions": {
+            "radius": 28
+          },
+          "position": {
+            "z": 0,
+            "x": -1292.41,
+            "y": -56.48
+          },
+          "height": 108,
+          "obstacle_name": "B2",
+          "obstacle_id": "6",
+          "safety_margin": 20
+        },
+        {
+          "height": 108,
+          "safety_margin": 20,
+          "obstacle_id": "7",
+          "dimensions": {
+            "radius": 28
+          },
+          "position": {
+            "y": 153.15,
+            "z": 0,
+            "x": -1291.78
+          },
+          "obstacle_name": "B3",
+          "yaw": 0,
+          "geometry_type": "circle"
+        },
+        {
+          "geometry_type": "circle",
+          "obstacle_id": "8",
+          "obstacle_name": "B4",
+          "yaw": 0,
+          "dimensions": {
+            "radius": 28
+          },
+          "safety_margin": 20,
+          "height": 108,
+          "position": {
+            "y": 380.36,
+            "x": -1293.78,
+            "z": 0
+          }
+        },
+        {
+          "position": {
+            "y": 68.54,
+            "x": 229.2,
+            "z": 0
+          },
+          "height": 15,
+          "yaw": 0,
+          "safety_margin": 20,
+          "obstacle_id": "10",
+          "obstacle_name": "Building_10",
+          "dimensions": {
+            "length": 10,
+            "width": 10
+          },
+          "geometry_type": "rectangle"
+        },
+        {
+          "height": 15,
+          "obstacle_id": "11",
+          "dimensions": {
+            "radius": 1.5
+          },
+          "safety_margin": 20,
+          "yaw": 0,
+          "position": {
+            "z": 0,
+            "x": 170.27,
+            "y": 28.19
+          },
+          "geometry_type": "circle",
+          "obstacle_name": "PowerTower_11"
+        },
+        {
+          "dimensions": {
+            "length": 20,
+            "width": 20
+          },
+          "safety_margin": 20,
+          "position": {
+            "z": 0,
+            "x": 230.84,
+            "y": 54.44
+          },
+          "yaw": 0,
+          "geometry_type": "rectangle",
+          "height": 2,
+          "obstacle_name": "SolarPanel_12",
+          "obstacle_id": "12"
+        }
+      ]
+    }
+  }
+}
