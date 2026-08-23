@@ -5,7 +5,10 @@ import { apiGet, apiGetBinary, apiPost, textResult, errorResult } from '../utils
 export function registerDevicesTools(server: McpServer) {
   server.registerTool(
     'get_devices',
-    { description: 'get list of robots registered in the platform', inputSchema: {} },
+    {
+      description: `Lists all robots/UAVs registered in the platform, including each device's connection status (online/offline), category, protocol, and last update timestamp. Use this to check which devices exist and whether they are currently online before sending commands, planning missions, or querying telemetry.`,
+      inputSchema: {},
+    },
     async () => {
       const devices = await apiGet('/devices');
 
