@@ -3,22 +3,49 @@ import { z } from 'zod';
 import { apiGet, apiPost, textResult } from '../utils.js';
 
 export function registerPlanningTools(server: McpServer) {
+
   server.registerTool(
-    'get_registered_objects',
+    'get_element_groups',
     {
-      description: `Returns all registered objects/elements in the system with their GPS coordinates (latitude, longitude), type, and additional attributes. Use before creating inspection missions for named elements or when the user asks about available objects.`,
+      description: `Returns the lightweight list of registered element groups (id, name, type, description) WITHOUT their items/coordinates. Use this first to see what groups exist and decide which ones are relevant, then call get_registered_objects with those group_ids to fetch only the needed elements — this keeps large deployments from flooding the context with every object at once.`,
       inputSchema: {},
     },
     async () => {
-      const data = await apiGet('/markers');
+      const data = await apiGet('/markers/groups');
 
-      // Format as a readable summary
-      const groupCount = data.elements?.length ?? 0;
-      const baseCount = data.markersbase?.length ?? 0;
+      const groupCount = data.length ?? 0;
 
       const summary = JSON.stringify(data, null, 2);
 
-      return textResult(`Found ${groupCount} element group(s) and ${baseCount} base(s):\n\n${summary}`);
+      return textResult(`Found ${groupCount} element group(s):\n\n${summary}`);
+    }
+  );
+
+  server.registerTool(
+    'get_registered_objects',
+    {
+      description: `Returns registered objects/elements in the system with their GPS coordinates (latitude, longitude), type, and additional attributes. Use before creating inspection missions for named elements or when the user asks about available objects. If the deployment has many groups, call get_element_groups first and pass group_ids here to fetch only the relevant ones and avoid overloading the context.`,
+      inputSchema: {
+        group_ids: z
+          .array(z.number())
+          .optional()
+          .describe(
+            'Optional list of group IDs (from get_element_groups) to restrict the returned elements to. Omit to return every registered group. if null or empty, returns all registered objects in the system.'
+          ),
+      },
+    },
+    async ({ group_ids }) => {
+      const data = await apiGet(
+        '/markers/elements',
+        group_ids && group_ids.length > 0 ? { groupIds: group_ids.join(',') } : {}
+      );
+
+      // Format as a readable summary
+      const groupCount = data.length ?? 0;
+
+      const summary = JSON.stringify(data, null, 2);
+
+      return textResult(`Found ${groupCount} element group(s):\n\n${summary}`);
     }
   );
 
