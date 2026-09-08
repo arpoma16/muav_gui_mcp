@@ -426,7 +426,7 @@ const submitMissionPlanSchema = {
 };
 
 
-const Request_mission_plan_schema = {
+const requestMissionPlanSchema = {
         chat_id: z.string().describe('chat identifier'),
         user_request: z.string().describe('The intent of the user request that led to this mission'),
         mission_strategy: z
@@ -494,5 +494,5 @@ export {
   markedStepSchema,
   submitMissionPlanSchema,
   ObstacleModelEntrySchema,
-  Request_mission_plan_schema,
+  requestMissionPlanSchema,
 };
