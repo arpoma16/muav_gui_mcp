@@ -256,18 +256,77 @@ const Step1ObstacleModelSchema = z
   })
   .describe('Step 1: obstacle modeling');
 
-const ClusterSchema = z
+const TargetDistanceSchema = z
   .object({
-    drone_name: z.string().describe('Name of the drone assigned to this cluster, e.g. "uav_1"'),
-    target_names: z.array(z.string()).describe('Names of the targets in this cluster, e.g. ["A1", "A2"]'),
+    target_name: z.string().describe('Name of the target'),
+    distance: z.number().describe('Straight-line 3D distance in meters'),
   })
-  .describe('Single cluster of targets grouped for a drone');
+  .describe('One target and its measured distance from the reference point');
 
-const Step2ClusteringSchema = z
+const DroneSpatialSchema = z
   .object({
-    clusters: z.array(ClusterSchema).describe('List of target clusters'),
+    drone_name: z.string().describe('Name of the drone, e.g. "uav_1"'),
+    position: PositionXYZSchema.describe("The drone's start position, from the mission input"),
+    standing: z
+      .string()
+      .describe(
+        'Where this drone sits relative to the target field, in words — e.g. "south-west corner, ' +
+          'outside the field" or "centred, inside the field". Say where it is, not what it should fly.'
+      ),
+    nearest_targets: z
+      .array(TargetDistanceSchema)
+      .describe('The 3 closest targets to this drone, nearest first. Measured, not estimated.'),
+    farthest_targets: z
+      .array(TargetDistanceSchema)
+      .describe('The 3 most distant targets from this drone, farthest first. Measured, not estimated.'),
   })
-  .describe('Step 2: clustering');
+  .describe('Spatial standing of one drone with respect to the targets');
+
+const TargetFieldSchema = z
+  .object({
+    span: z
+      .object({
+        x: z.number().describe('East-West extent of the target field in meters'),
+        y: z.number().describe('North-South extent in meters'),
+      })
+      .describe('Bounding-box size of all targets together'),
+    typical_spacing: z
+      .number()
+      .describe('Representative distance between neighbouring targets in meters — drives route length'),
+    closest_pair: TargetDistanceSchema.array()
+      .length(2)
+      .describe('The two targets closest to each other, with their separation as the distance on each'),
+    farthest_pair: TargetDistanceSchema.array()
+      .length(2)
+      .describe('The two targets farthest apart, with their separation as the distance on each'),
+    layout: z
+      .string()
+      .describe(
+        'The shape the targets actually form, read from XYZ only — e.g. "4x4 grid, ~250m spacing", ' +
+          '"single line running north-south", "two dense pockets 1.8km apart", "scattered, no pattern". ' +
+          'Never describe it using the input\'s `group` labels.'
+      ),
+  })
+  .describe('Measured shape and scale of the target field as a whole');
+
+const Step2SpatialAnalysisSchema = z
+  .object({
+    drones: z.array(DroneSpatialSchema).describe('One entry per drone available for the mission'),
+    target_field: TargetFieldSchema,
+    approach_notes: z
+      .string()
+      .describe(
+        'What this geometry implies for inspection: which parts of the field are natural to sweep ' +
+          'together, where routes would run long, which drone is badly placed for which region. ' +
+          'OBSERVATIONS ONLY — this is not an assignment and not a route. Naming a drone-to-target ' +
+          'commitment here is out of scope; Step 3 decides that against the makespan objective.'
+      ),
+  })
+  .describe(
+    'Step 2: spatial analysis. Measurements and observations only — positions, distances and the ' +
+      'shape of the target field. It deliberately produces NO grouping and NO assignment: both are ' +
+      "Step 3's, taken against the minimum-makespan objective."
+  );
 
 const AssignmentSchema = z
   .object({
@@ -289,15 +348,15 @@ const TargetWaypointEntrySchema = z
   .object({
     label: z
       .string()
-      .describe('Cardinal/position label for this waypoint within its target group, e.g. "Front", "Right", "Ring1-North"'),
+      .describe('Cardinal/position label for this waypoint within its target block, e.g. "Front", "Right", "Ring1-North"'),
     position: PositionXYZSchema.describe('Full x, y, z position of the waypoint — always required, never partial'),
     yaw: z.number().describe('Yaw in degrees, 0=North, 90=East'),
   })
-  .describe('Single inspection waypoint within a target group, unordered — visit order is decided in Step 5');
+  .describe('Single inspection waypoint within a target block, unordered — visit order is decided in Step 5');
 
-const TargetWaypointGroupSchema = z
+const TargetBlockSchema = z
   .object({
-    target_name: z.string().describe('Name of the target this group of waypoints inspects'),
+    target_name: z.string().describe('Name of the target this block of waypoints inspects'),
     waypoints: z
       .array(TargetWaypointEntrySchema)
       .describe('Unordered set of inspection waypoints ringing this target, per the mission strategy'),
@@ -315,17 +374,17 @@ const TakeoffLandingSchema = z
 const Step4WaypointsSchema = z
   .object({
     takeoff_landing: z.array(TakeoffLandingSchema).describe('One entry per drone'),
-    target_groups: z.array(TargetWaypointGroupSchema).describe('One entry per target, full waypoint geometry'),
+    target_blocks: z.array(TargetBlockSchema).describe('One entry per target, full waypoint geometry'),
   })
   .describe('Step 4: waypoint generation');
 
 const OrderedTargetSchema = z
   .object({
-    target_name: z.string().describe('Name of the target, matching a target_groups entry from step4_waypoints'),
+    target_name: z.string().describe('Name of the target, matching a target_blocks entry from step4_waypoints'),
     ordered_labels: z
       .array(z.string())
       .describe(
-        'The waypoint labels from this target\'s step4_waypoints group, in visit order (entry first, exit last) — ' +
+        'The waypoint labels from this target\'s step4_waypoints block, in visit order (entry first, exit last) — ' +
           'e.g. ["Front", "Right", "Back", "Left"]'
       ),
   })
@@ -354,7 +413,7 @@ const submitMissionPlanSchema = {
       'Full set of inspection target names that MUST be covered by step3_assignment. Used to validate plan coverage (no omitted or fabricated targets).'
     ),
   step1_obstacle_model: Step1ObstacleModelSchema,
-  step2_clustering: Step2ClusteringSchema,
+  step2_spatial_analysis: Step2SpatialAnalysisSchema,
   step3_assignment: Step3AssignmentSchema,
   step4_waypoints: Step4WaypointsSchema,
   step5_route: Step5RouteSchema,
@@ -366,6 +425,66 @@ const submitMissionPlanSchema = {
     ),
 };
 
+
+const Request_mission_plan_schema = {
+        chat_id: z.string().describe('chat identifier'),
+        user_request: z.string().describe('The intent of the user request that led to this mission'),
+        mission_strategy: z
+          .string()
+          .describe(
+            'Name of the mission strategy to be used for planning (e.g., "circular", "linear", "grid", "custom")'
+          ),
+        mission_strategy_description: z.string().describe(
+          `Full operational briefing for the planner sub-agent. The planner is a geometry executor ` +
+          `with no knowledge of inspection strategies: it holds each target's real dimensions, the ` +
+          `obstacles and the boundaries, and derives stand-off, altitudes and routes itself. What it ` +
+          `cannot know is what this mission is for. Anything you omit here is a rule it will invent.\n\n` +
+          `Never a single sentence. Cover, in order:\n` +
+          `1. INTENT — what the user asked for.\n` +
+          `2. FRAMING — what ONE camera frame must span, expressed as a rule over the target's ` +
+          `dimensions, never as a distance in meters. You do not know the dimensions; the planner does.\n` +
+          `3. VIEWPOINTS — how many per target, their angular placement relative to the element's ` +
+          `heading, and camera orientation.\n` +
+          `4. ALTITUDE — a rule derived from the element's own geometry (vertical midpoint, rings ` +
+          `across the structure, a named structural section), not a fixed number.\n` +
+          `5. CONSTRAINTS — explicit user overrides, exclusions or priorities. Concrete numbers belong ` +
+          `here only when the user gave them.\n\n` +
+          `Say nothing about visit order — neither between targets nor between a target's own ` +
+          `waypoints. The planner computes both itself from real geometry and route cost; an order ` +
+          `volunteered here replaces a better solution with a worse guess. An order the user dictated ` +
+          `is part of their request and belongs in INTENT or CONSTRAINTS, in their words.\n\n` +
+          `Close with the MISSION PARAMETERS block, verbatim and last.\n\n` +
+          `Example — the content follows the chosen strategy and the user's request; ` +
+          `copy the level of detail, not these placeholders:\n\n` +
+          `"<intent, one or two lines>\n` +
+          `FRAMING: <which of the target's dimensions one frame must span>\n` +
+          `VIEWPOINTS: <count per target, angles, camera orientation>\n` +
+          `ALTITUDE: <rule derived from the element's geometry>\n` +
+          `CONSTRAINTS: <user overrides, or 'none stated'>\n\n` +
+          `MISSION PARAMETERS\n` +
+          `cruise_speed: <value>\n` +
+          `camera_fov: <value>"`
+          ),
+        targets_length: z.number().describe('Number of targets to inspect'),
+        targets: z
+            .array(z.object({
+              id: z.string().describe('Unique identifier of the element to inspect'),
+              name: z.string().describe('Name of the element to inspect'),
+              type: z.string().describe('Type of the element to inspect'),
+              group: z.string().describe('Group Name'),}))
+            .describe('List of elements to inspect '),
+        selected_devices: z
+              .array(z.object({
+                id: z.string().describe('Device identifier'),
+                name: z.string().describe('Device name'),
+                category: z.string().describe('Device category/type'),
+                battery_level: z.number().describe('Battery level percentage'),}))
+              .describe(
+                  'The subset of devices YOU deliberately selected for this mission after applying the online-status, proximity and workload filters. NOT the full fleet, NOT every online device — only the ones that will actually fly. Every device listed here expands the mission bounding box, and a device far from the targets can push the mission past the maximum allowed span and reject the whole plan.'
+              ),
+      }
+
+
 export {
   MissionSchema,
   showMissionSchema,
@@ -375,4 +494,5 @@ export {
   markedStepSchema,
   submitMissionPlanSchema,
   ObstacleModelEntrySchema,
+  Request_mission_plan_schema,
 };
