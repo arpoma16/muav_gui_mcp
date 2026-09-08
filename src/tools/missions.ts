@@ -7,6 +7,7 @@ import {
   markedStepSchema,
   showMissionSchema,
   submitMissionPlanSchema,
+  Request_mission_plan_schema,
 } from '../schemas/missions.js';
 import { ValidateCollisionsInputSchema } from '../schemas/collision.js';
 import { encode } from '@toon-format/toon';
@@ -72,35 +73,7 @@ export function registerMissionTools(server: McpServer) {
     If returning "planning mission start" or similar, the planner accepted the request and is working asynchronously.
     Wait for the next response before calling this tool again.
     `,
-      inputSchema: {
-        chat_id: z.string().describe('chat identifier'),
-        user_request: z.string().describe('The intent of the user request that led to this mission'),
-        mission_strategy: z
-          .string()
-          .describe(
-            'Name of the mission strategy to be used for planning (e.g., "circular", "linear", "grid", "custom")'
-          ),
-        mission_strategy_description: z.string().describe(
-          `Explain clear how the mission should be executed based on the user's request and the available data. For example, "visit each target in a circular pattern starting from the nearest base"`
-          ),
-        targets_length: z.number().describe('Number of targets to inspect'),
-        targets: z
-            .array(z.object({
-              id: z.string().describe('Unique identifier of the element to inspect'),
-              name: z.string().describe('Name of the element to inspect'),
-              type: z.string().describe('Type of the element to inspect'),
-              group: z.string().describe('Group Name'),}))
-            .describe('List of elements to inspect '),
-        selected_devices: z
-              .array(z.object({
-                id: z.string().describe('Device identifier'),
-                name: z.string().describe('Device name'),
-                category: z.string().describe('Device category/type'),
-                battery_level: z.number().describe('Battery level percentage'),}))
-              .describe(
-                  'The subset of devices YOU deliberately selected for this mission after applying the online-status, proximity and workload filters. NOT the full fleet, NOT every online device — only the ones that will actually fly. Every device listed here expands the mission bounding box, and a device far from the targets can push the mission past the maximum allowed span and reject the whole plan.'
-              ),
-      },
+      inputSchema: Request_mission_plan_schema,
     },
     async args => {
       console.log('[REQUEST_MISSION_PLAN] Tool called');
@@ -165,6 +138,92 @@ ${encode(missionDataXYZ.boundaries)}`;
           contextInstructions,
           contextParams,
           parentToolName: 'request_mission_plan',
+        });
+
+        return textResult('Planning mission started. No missionPlanId exists yet and none will exist until the [SUBAGENT_RESULT] message arrives. Do not invent one, do not call any tool requiring it, just tell the user the plan is generating and stop.');
+      } catch (error: any) {
+        const serverMessage = error?.response?.data?.error ?? error?.message ?? 'Unknown error';
+        console.error('[REQUEST_MISSION_PLAN] Error:', serverMessage);
+        return errorResult(`Error requesting mission plan: ${serverMessage}`);
+      }
+    }
+  );
+
+    server.registerTool(
+    'delegate_mission_plan_generation',
+    {
+      description: `Submit pre-collected and filtered data to the mission planner sub-agent.
+    REQUIRES: target elements from get_registered_objects, drone info from get_devices/get_fleet_telemetry, and obstacle data.
+    Do NOT call this tool without first gathering all required data through the appropriate tools.
+    The mission planner will return a complete mission plan suitable for visualization and loading to the UAV.
+    If returning "planning mission start" or similar, the planner accepted the request and is working asynchronously.
+    Wait for the next response before calling this tool again.
+    `,
+      inputSchema: Request_mission_plan_schema,
+    },
+    async args => {
+      console.log('[REQUEST_MISSION_PLAN] Tool called');
+      const {
+        chat_id,
+        user_request,
+        mission_strategy,
+        mission_strategy_description,
+        targets_length,
+        targets,
+        selected_devices,
+      } = args;
+
+      if (targets_length !== targets.length) {
+        console.error(
+          `[REQUEST_MISSION_PLAN] targets_length mismatch: declared ${targets_length}, received ${targets.length}`
+        );
+        return errorResult(
+          `REJECTED. targets_length (${targets_length}) does not match the number of targets provided (${targets.length}). ` +
+            `Re-check the targets you gathered from get_registered_objects and resubmit with a consistent count.`
+        );
+      }
+
+      const paramsToConvert = { selected_devices, targets };
+
+      try {
+        // Step 1: convert geodetic briefing → XYZ
+        // this call  function convertMissionBriefingToXYZ in ../multiuav_gcs/server/models/mission/coordinateConverter.js
+        const missionDataXYZ = await apiPost('/missions/convert/geodetic-to-xyz', paramsToConvert);
+
+        // Step 2: build the planner prompt and launch subagent
+        const userMessage = `Execute the MISSION PLANNING SEQUENCE for solve the user request
+      ${user_request}  using a ${mission_strategy} strategy following the description: ${mission_strategy_description}.
+
+## global_origin_coordinates
+${JSON.stringify(missionDataXYZ.global_origin)}
+## Devices Information
+${encode(missionDataXYZ.devices)}
+## Elements to Inspect
+${encode(missionDataXYZ.targets)}
+## obstacles Information
+${encode(missionDataXYZ.obstacles)}
+## boundaries the devices must work into the mission area
+${encode(missionDataXYZ.boundaries)}`;
+
+        const origin = missionDataXYZ.global_origin;
+        const contextInstructions = origin
+          ? `- global_origin_coordinates: ${JSON.stringify(origin)} (lat, lng in decimal degrees)\n
+            - target_ids: ${missionDataXYZ.targets.map((e: any) => e.id).join(', ')}`
+          : '';
+
+        const contextParams = {
+          globalOrigin: origin,
+          targetCount: targets_length,
+          targetIds: targets.map((e: any) => e.id),
+        };
+
+        const subagentResponse = await apiPost('/chat/subagents', {
+          parentChatId: chat_id,
+          agentType: 'plannerFast',
+          userMessage,
+          contextInstructions,
+          contextParams,
+          parentToolName: 'delegate_mission_plan_generation',
         });
 
         return textResult('Planning mission started. No missionPlanId exists yet and none will exist until the [SUBAGENT_RESULT] message arrives. Do not invent one, do not call any tool requiring it, just tell the user the plan is generating and stop.');
