@@ -46,7 +46,7 @@ export function registerCommandTools(server: McpServer) {
 
       const result = await apiPost('/commands/send', {
         deviceId,
-        type: 'loadMission',
+        type: 'LoadMission',
         attributes: routes,
       });
       return textResult(result);
@@ -65,7 +65,7 @@ export function registerCommandTools(server: McpServer) {
     async ({ deviceId }) => {
       const result = await apiPost('/commands/send', {
         deviceId: deviceId,
-        type: 'commandMission',
+        type: 'CommandMission',
       });
 
       return textResult(result);
