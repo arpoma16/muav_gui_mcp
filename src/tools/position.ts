@@ -6,7 +6,7 @@ export function registerPositionsTools(server: McpServer) {
   server.registerTool(
     'get_fleet_telemetry',
     {
-      description: `Returns the last reported telemetry for UAVs: GPS position (lat, lon, alt), heading, ground speed, battery level, and flight mode. Values reflect the most recent update received from each device, not a live stream — a device that is offline still returns its last known telemetry, so freshness cannot be assumed. Pass device_ids to filter specific UAVs or omit for the entire fleet. Use to check drone availability before mission planning, verify positions during flight, or review the last known state of a UAV.`,
+      description: `Returns the last reported telemetry for UAVs: GPS position (lat, lon, alt), heading, ground speed, battery level, and vehicle state under attributes: armState (ARMED/DISARMED), flightPhase (ON_GROUND/TAKEOFF/IN_AIR/LANDING) and flightMode (how it is being flown, e.g. MANUAL, ASSISTED, MISSION, RTL, OFFBOARD); UNKNOWN means the device does not report it. Values reflect the most recent update received from each device, not a live stream — a device that is offline still returns its last known telemetry, so freshness cannot be assumed. Pass device_ids to filter specific UAVs or omit for the entire fleet. Use to check drone availability before mission planning, verify positions during flight, or review the last known state of a UAV.`,
       inputSchema: {
         device_ids: z
           .array(z.number().describe('Device ID'))
@@ -23,7 +23,7 @@ export function registerPositionsTools(server: McpServer) {
       );
 
       const posArray = Array.isArray(positions) ? positions : Object.values(positions);
-      const online = posArray.filter((p: any) => p.attributes?.landed_state === 'IN AIR');
+      const online = posArray.filter((p: any) => p.attributes?.flightPhase === 'IN_AIR');
       const label = device_ids?.length
         ? `Telemetry for ${posArray.length} requested UAV(s)`
         : `Fleet telemetry: ${posArray.length} UAV(s) total`;
