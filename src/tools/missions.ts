@@ -30,6 +30,21 @@ async function persistAndNotifyParent(
   return savedMissionPlan;
 }
 
+/**
+ * What the LLM planner is told about a device: what it is, what it can do and the numbers it plans
+ * with (`vehicle` from the GCS, multiuav_gcs deviceModelsModel.planningProfileOf). The energy model
+ * (`physics`, `battery`), the sensors and the interface (`category`) are for the algorithmic
+ * planners: the LLM does not use them, and they are re-sent on every iteration of its tool loop.
+ */
+const PLANNER_VEHICLE_KEYS = ['label', 'vehicleType', 'capabilities', 'speeds', 'limits', 'vtol'];
+
+function plannerDeviceView({ category: _category, vehicle, ...device }: any) {
+  if (!vehicle) return device;
+  // A block the model does not declare is absent, not null: the planner then uses its default
+  const kept = PLANNER_VEHICLE_KEYS.filter(key => vehicle[key] != null).map(key => [key, vehicle[key]]);
+  return { ...device, vehicle: Object.fromEntries(kept) };
+}
+
 export function registerMissionTools(server: McpServer) {
   console.log('[MISSIONS] Registering mission tools...');
 
@@ -128,7 +143,7 @@ export function registerMissionTools(server: McpServer) {
 ## global_origin_coordinates
 ${JSON.stringify(missionDataXYZ.global_origin)}
 ## Devices Information
-${encode(missionDataXYZ.devices)}
+${encode(missionDataXYZ.devices.map(plannerDeviceView))}
 ## Elements to Inspect
 ${encode(missionDataXYZ.targets)}
 ## obstacles Information

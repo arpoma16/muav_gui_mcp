@@ -40,7 +40,7 @@ const RouteBaseSchema = {
   uav: z.string().describe('UAV identifier (e.g., px4_3)'),
   id: z.number().describe('Route ID (starting from 0)'),
   attributes: RouteAttributesSchema,
-  uav_type: z.string().describe('UAV type (e.g., px4_ros2, px4_sitl)'),
+  uav_type: z.string().optional().describe('Not needed: the GCS fills it from the device'),
 };
 
 const RouteSchema = z.object({
@@ -108,7 +108,7 @@ const GroupInformationSchema = z.object({
 
 const DroneInformationSchema = z.object({
   name: z.string().describe('Device identifier (e.g., px4_3)'),
-  type: z.string().describe('Device category (e.g., px4_ros2, px4_sitl)'),
+  type: z.string().describe('Vehicle type (e.g., multirotor, vtol)'),
   location: PositionGeoSchema.describe('Location of the device'),
   capabilities: z
     .object({ batteryLevel: z.number().optional().describe('Battery level of the drone (0-100)') })
@@ -477,10 +477,9 @@ const requestMissionPlanSchema = {
               .array(z.object({
                 id: z.string().describe('Device identifier'),
                 name: z.string().describe('Device name'),
-                category: z.string().describe('Device category/type'),
                 battery_level: z.number().describe('Battery level percentage'),}))
               .describe(
-                  'The subset of devices YOU deliberately selected for this mission after applying the online-status, proximity and workload filters. NOT the full fleet, NOT every online device — only the ones that will actually fly. Every device listed here expands the mission bounding box, and a device far from the targets can push the mission past the maximum allowed span and reject the whole plan.'
+                  'The subset of devices YOU deliberately selected for this mission after applying the capability, online-status, proximity and workload filters. NOT the full fleet, NOT every online device — only the ones that will actually fly. Every device listed here expands the mission bounding box, and a device far from the targets can push the mission past the maximum allowed span and reject the whole plan.'
               ),
       }
 

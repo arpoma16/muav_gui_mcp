@@ -6,17 +6,20 @@ export function registerDevicesTools(server: McpServer) {
   server.registerTool(
     'get_devices',
     {
-      description: `Lists all robots/UAVs registered in the platform, including each device's connection status (online/offline), category, protocol, and last update timestamp. Use this to check which devices exist and whether they are currently online before sending commands, planning missions, or querying telemetry.`,
+      description: `Lists all robots/UAVs registered in the platform, including what each one is (vehicle type and model), what it can do (capabilities), its connection status (online/offline), category, protocol, and last update timestamp. Use this to check which devices exist, whether they can do a job and whether they are currently online before sending commands, planning missions, or querying telemetry.`,
       inputSchema: {},
     },
     async () => {
       const devices = await apiGet('/devices');
 
-      // Format as a readable summary
+      // Format as a readable summary. `platform` and `capabilities` come from the device's model
+      // (GCS DevicesModel.getAll); `capabilities` is null when the GCS cannot tell (unknown category).
       const summary = devices
         .map(
           (device: any) =>
             `- ${device.name} (ID: ${device.id})
+          Vehicle: ${device.platform ? `${device.platform.vehicleType} (${device.platform.label})` : 'unknown'}
+          Capabilities: ${device.capabilities ? device.capabilities.join(', ') || 'none (telemetry only)' : 'unknown'}
           Category: ${device.category}
           Status: ${device.status}
           Protocol: ${device.protocol}
