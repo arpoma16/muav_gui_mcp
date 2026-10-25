@@ -6,7 +6,7 @@ export function registerDevicesTools(server: McpServer) {
   server.registerTool(
     'get_devices',
     {
-      description: `Lists all robots/UAVs registered in the platform, including what each one is (vehicle type and model), what it can do (capabilities), its connection status (online/offline), category, protocol, and last update timestamp. Use this to check which devices exist, whether they can do a job and whether they are currently online before sending commands, planning missions, or querying telemetry.`,
+      description: `Lists all robots/UAVs registered in the platform, including what each one is (vehicle type and model), what it can do (capabilities), its connection status (online/offline), protocol, and last update timestamp. Use this to check which devices exist, whether they can do a job and whether they are currently online before sending commands, planning missions, or querying telemetry.`,
       inputSchema: {},
     },
     async () => {
@@ -20,7 +20,6 @@ export function registerDevicesTools(server: McpServer) {
             `- ${device.name} (ID: ${device.id})
           Vehicle: ${device.platform ? `${device.platform.vehicleType} (${device.platform.label})` : 'unknown'}
           Capabilities: ${device.capabilities ? device.capabilities.join(', ') || 'none (telemetry only)' : 'unknown'}
-          Category: ${device.category}
           Status: ${device.status}
           Protocol: ${device.protocol}
           Last Update: ${device.lastUpdate || 'Never'}`
