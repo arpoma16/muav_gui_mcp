@@ -5,6 +5,7 @@
   "main": "./lib/src/index.js",
   "type": "module",
   "scripts": {
+    "test": "node --import tsx --test test/*.test.ts",
     "dev:sse": "tsx watch ./src/index.ts sse",
     "dev:stdio": "tsx watch ./src/index.ts stdio",
     "dev:http": "tsx watch ./src/index.ts http",

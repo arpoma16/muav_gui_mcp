@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "robots": [{ "name": "bcr_bot_1", "fleet": "bcr_bot" }],
+  "destinations": [
+    {
+      "id": "recogida_test",
+      "name": "Test pickup",
+      "kind": "pickup",
+      "cart": { "yaw_deg": 90, "staging": "recogida_test_staging" }
+    },
+    {
+      "id": "entrega_test",
+      "name": "Test dropoff",
+      "kind": "dropoff",
+      "cart": { "yaw_deg": 175, "staging": "entrega_test_staging" }
+    },
+    { "id": "recogida_plain", "name": "Plain pickup", "kind": "pickup", "cart": null },
+    { "id": "entrega_plain", "name": "Plain dropoff", "kind": "dropoff", "cart": null },
+    { "id": "cargador_test", "name": "Test charger", "kind": "charger", "cart": null }
+  ]
+}

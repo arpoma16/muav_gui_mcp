@@ -7,11 +7,13 @@ import { registerAGVCommandTools } from './agvCommand.js';
 import { registerMissionTools } from './missions.js';
 import { registerPositionsTools } from './position.js';
 import { registerPlanningTools } from './planning.js';
+import { registerRmfTaskTools } from './rmfTasks.js';
 export function registerTools(server: McpServer) {
   //registerRosTools(server);
   registerDevicesTools(server);
   registerCommandTools(server);
   registerAGVCommandTools(server);
+  registerRmfTaskTools(server);
   registerMissionTools(server);
   registerPlanningTools(server);
   registerPositionsTools(server);

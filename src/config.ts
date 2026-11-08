@@ -4,6 +4,12 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 export const config = {
+  // RMF task API: token is required for every REST operation.
+  RMF_API_URL: process.env.RMF_API_URL || 'http://localhost:8000',
+  RMF_API_TOKEN: process.env.RMF_API_TOKEN || '',
+  INDRA_DESTINATIONS_FILE: process.env.INDRA_DESTINATIONS_FILE || '/home/grvc/work/Indra/indra/config/destinations.json',
+  RMF_REQUEST_TIMEOUT: parseInt(process.env.RMF_REQUEST_TIMEOUT || '5000'),
+
   // Base URL for multiuav_gui API
   BASE_URL: process.env.MUAV_API_URL || 'http://localhost:4000/api',
 
