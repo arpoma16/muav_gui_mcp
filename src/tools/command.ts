@@ -1,3 +1,4 @@
+import { guardDeviceMotion } from '../utils/motionGuard.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { apiGet, apiPost, textResult, errorResult } from '../utils.js';
@@ -14,6 +15,8 @@ export function registerCommandTools(server: McpServer) {
       },
     },
     async ({ deviceId, type, attributes }) => {
+      const denied = await guardDeviceMotion(deviceId);
+      if (denied) return denied;
       const result = await apiPost('/commands/send', {
         deviceId,
         type,
@@ -34,6 +37,8 @@ export function registerCommandTools(server: McpServer) {
       },
     },
     async ({ deviceId, missionPlanId }) => {
+      const denied = await guardDeviceMotion(deviceId);
+      if (denied) return denied;
       console.log('Loading mission plan:', missionPlanId, 'for device:', deviceId);
 
       const plan = await apiGet(`/missions/plans/${missionPlanId}`);
@@ -63,6 +68,8 @@ export function registerCommandTools(server: McpServer) {
       },
     },
     async ({ deviceId }) => {
+      const denied = await guardDeviceMotion(deviceId);
+      if (denied) return denied;
       const result = await apiPost('/commands/send', {
         deviceId: deviceId,
         type: 'CommandMission',

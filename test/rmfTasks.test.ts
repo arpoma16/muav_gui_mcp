@@ -54,14 +54,17 @@ const expectedRequest = {
               },
               {
                 category: 'go_to_place',
-                description: { waypoint: 'entrega_test', orientation: (175 * Math.PI) / 180 },
+                description: {
+                  waypoint: 'entrega_test_staging',
+                  orientation: (175 * Math.PI) / 180,
+                },
               },
               {
                 category: 'perform_action',
                 description: {
                   category: 'drop_cart',
-                  description: {},
-                  unix_millis_action_duration_estimate: 30000,
+                  description: { station: 'entrega_test' },
+                  unix_millis_action_duration_estimate: 60000,
                   use_tool_sink: false,
                 },
               },
@@ -381,5 +384,24 @@ test('tools register and execute through the MCP in-memory transport', async () 
   } finally {
     await client.close();
     await server.close();
+  }
+});
+
+test('cart station without staging is rejected before REST, including a dropoff in v2', async t => {
+  const { mkdtemp, readFile, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const directory = await mkdtemp(join(tmpdir(), 'ind-mcp-staging-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  for (const id of ['recogida_test', 'entrega_test']) {
+    const catalog = JSON.parse(await readFile(destinationsFile, 'utf8'));
+    delete catalog.destinations.find((entry: any) => entry.id === id).cart.staging;
+    const file = join(directory, 'destinations.json');
+    await writeFile(file, JSON.stringify(catalog));
+    const { run, calls } = await setup({ destinationsFile: file });
+    const result = await run('agv_transport_cart', transport);
+    assert.equal(result.ok, false);
+    assert.equal(result.error, 'not_a_cart_station');
+    assert.equal(calls.length, 0);
   }
 });

@@ -4,6 +4,10 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 export const config = {
+  // Explicit opt-ins for legacy demos; both controls are disabled by default.
+  MCP_AGV_DIRECT_MOTION: process.env.MCP_AGV_DIRECT_MOTION === 'enabled',
+  MCP_RAW_ROS: process.env.MCP_RAW_ROS === 'enabled',
+
   // RMF task API: token is required for every REST operation.
   RMF_API_URL: process.env.RMF_API_URL || 'http://localhost:8000',
   RMF_API_TOKEN: process.env.RMF_API_TOKEN || '',

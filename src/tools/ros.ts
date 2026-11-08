@@ -1,3 +1,4 @@
+import { guardRawRos } from '../utils/motionGuard.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
@@ -138,6 +139,8 @@ export function registerRosTools(server: McpServer) {
       },
     },
     async ({ service, serviceType, request }) => {
+      const denied = guardRawRos();
+      if (denied) return denied;
       try {
         const result = await apiPost(`/ros/service_call`, {
           service: service,
@@ -168,6 +171,8 @@ export function registerRosTools(server: McpServer) {
       },
     },
     async ({ topic, messageType, message }) => {
+      const denied = guardRawRos();
+      if (denied) return denied;
       try {
         console.log('message', message);
         const result = await apiPost(`/ros/publish`, {

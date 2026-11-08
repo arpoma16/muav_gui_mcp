@@ -1,3 +1,4 @@
+import { guardDirectMotion } from '../utils/motionGuard.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { apiGet, apiPost, textResult } from '../utils.js';
@@ -77,6 +78,8 @@ On timeout: check robot position — if within 0.5 m of goal, treat as success; 
       },
     },
     async ({ deviceName, x, y, yaw, blocking = true }) => {
+      const denied = guardDirectMotion();
+      if (denied) return denied;
       const yawRad = (yaw * Math.PI) / 180;
       const qz = Math.sin(yawRad / 2);
       const qw = Math.cos(yawRad / 2);
@@ -176,6 +179,8 @@ On timeout: check robot position — if within 0.5 m of goal, treat as success; 
       },
     },
     async ({ deviceName }) => {
+      const denied = guardDirectMotion();
+      if (denied) return denied;
       const action = `/${deviceName}/navigate_to_pose`;
       const result = await apiPost('/ros/action_cancel_raw', { action });
       return textResult(result);
@@ -191,6 +196,8 @@ On timeout: check robot position — if within 0.5 m of goal, treat as success; 
       },
     },
     async ({ deviceName }) => {
+      const denied = guardDirectMotion();
+      if (denied) return denied;
       const result = await apiPost('/ros/publish', {
         topic: `/${deviceName}/goal_pose_cancel`,
         messageType: 'std_msgs/msg/Empty',
@@ -306,6 +313,8 @@ positions for robots — having multiple options lets the caller place several o
       },
     },
     async ({ deviceName }) => {
+      const denied = guardDirectMotion();
+      if (denied) return denied;
       try {
         const result = await apiPost(
           `/ros/service_call`,
@@ -339,6 +348,8 @@ positions for robots — having multiple options lets the caller place several o
       },
     },
     async ({ deviceName }) => {
+      const denied = guardDirectMotion();
+      if (denied) return denied;
       try {
         const result = await apiPost(
           `/ros/service_call`,
@@ -405,6 +416,8 @@ Returns: { goal_x, goal_y, yaw_world, state, msg } — goal_x/goal_y are the com
       },
     },
     async ({ deviceName, fwd, lat, yaw_world, blocking = true }) => {
+      const denied = guardDirectMotion();
+      if (denied) return denied;
       const pose = await getAGVPosition(deviceName);
       const yawRad = (pose.yaw * Math.PI) / 180;
 

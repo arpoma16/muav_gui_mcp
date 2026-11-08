@@ -66,7 +66,7 @@ export function registerRmfTaskTools(server: McpServer, options: RmfToolOptions 
       entry.kind !== kind ||
       !entry.id.startsWith(prefix) ||
       !entry.cart ||
-      (kind === 'pickup' && !entry.cart.staging)
+      !entry.cart.staging
     ) {
       throw new RmfValidationError('not_a_cart_station', `Not a ${kind} cart station: ${entry.id}`);
     }
@@ -201,7 +201,7 @@ export function registerRmfTaskTools(server: McpServer, options: RmfToolOptions 
                       {
                         category: 'go_to_place',
                         description: {
-                          waypoint: to,
+                          waypoint: dropoff.cart.staging,
                           orientation: (dropoff.cart.yaw_deg * Math.PI) / 180,
                         },
                       },
@@ -209,8 +209,8 @@ export function registerRmfTaskTools(server: McpServer, options: RmfToolOptions 
                         category: 'perform_action',
                         description: {
                           category: 'drop_cart',
-                          description: {},
-                          unix_millis_action_duration_estimate: 30000,
+                          description: { station: to },
+                          unix_millis_action_duration_estimate: 60000,
                           use_tool_sink: false,
                         },
                       },

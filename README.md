@@ -54,3 +54,31 @@ MCP Server in TypeScript implementing MUAV-GCS tools that connect to [Multi-UAV 
 - [Windonws AI Studio template](https://github.com/microsoft/windows-ai-studio-templates/tree/4249e47a32b9e80c6b391d1fe3ad6514569ec0a4/mcpServers/typescript-weather)
 
 - [mcp-for-Beginners](https://github.com/microsoft/mcp-for-beginners)
+
+
+## AGV motion policy
+
+Direct AGV tools are disabled by default. Use `agv_go_to_place`,
+`agv_transport_cart`, or `agv_cancel_task` through RMF instead. Device-bound
+`send_command`, `load_mission_to_uav`, and `start_mission` resolve the exact ID
+with `GET /devices`; ground vehicles (`platform.vehicleType=ugv` or
+`category=agv`) are rejected with `direct_motion_disabled`. Unknown IDs or
+unavailable classifications return `device_unresolved` before any command.
+Read-only tools remain available.
+
+For legacy demos only, set `MCP_AGV_DIRECT_MOTION=enabled` before starting MCP
+to restore the previous direct AGV and device-bound command behavior.
+Raw ROS mutations have an independent default-deny policy: `raw_ros_disabled`.
+Only `MCP_RAW_ROS=enabled` restores raw publishing/service calls; ROS tools
+remain unregistered in the default tool index. Other values do not enable
+either switch.
+
+`send_task` deliberately remains unguarded here: it contains no device target,
+and the GCS selects recipients later. This is a residual bypass risk. Its
+closure depends on the rosbridge `topics_pub_glob` policy (ind-indra) and the
+AGV profile's `allowedTools` policy (ind-gcs); the MCP guards alone do not
+establish end-to-end E7 closure. RMF tools are independent of both switches.
+
+Cart transport follows RMF contract v2: both navigation steps use catalog
+staging waypoints and orientations; `drop_cart` receives the destination
+station and a 60000 ms estimate. Both stations must provide `cart.staging`.
