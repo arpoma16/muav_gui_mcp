@@ -1,6 +1,6 @@
 # MUAV-GCS MCP Server
 
-MCP Server in TypeScript implementing MUAV-GCS tools that connect to [Multi-UAV GCS](https://github.com/alvcaballero/multiuav_gui.git). It includes the following features:
+MCP Server in TypeScript providing UAV tools through the GCS backend and named AGV task tools through the RMF REST API. The GCS tools connect to [Multi-UAV GCS](https://github.com/alvcaballero/multiuav_gui.git). It includes the following features:
 
 - **MUAV-GCS Tool**: A tool that provides control and access to the UAV in the MUAV-GCS System.
 - **Connect to Agent Builder**: A feature that allows you to connect the MCP server to the Agent Builder for testing and debugging.
@@ -55,6 +55,56 @@ MCP Server in TypeScript implementing MUAV-GCS tools that connect to [Multi-UAV 
 
 - [mcp-for-Beginners](https://github.com/microsoft/mcp-for-beginners)
 
+
+## RMF AGV tasks
+
+The RMF integration (`2946e8e`, with motion guards and cart transport v2 in
+`a624e55`) registers these tools:
+
+| Tool | Input | Operation |
+| --- | --- | --- |
+| `agv_list_destinations` | `kind?` | Read named destinations from the configured JSON file |
+| `agv_go_to_place` | `destination`, `robot?` | Submit navigation to a named destination |
+| `agv_transport_cart` | `from`, `to`, `robot?` | Submit pickup/dropoff cart transport |
+| `agv_cancel_task` | `task_id` | Cancel an RMF task |
+| `agv_list_tasks` | `robot?`, `active_only?` | List tasks, including derived pause state |
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `RMF_API_URL` | `http://localhost:8000` | RMF api-server base URL, separate from `MUAV_API_URL` |
+| `RMF_API_TOKEN` | Unset | Required bearer token for every RMF REST request |
+| `INDRA_DESTINATIONS_FILE` | `/home/grvc/work/Indra/indra/config/destinations.json` | Generated destinations/robots catalog |
+| `RMF_REQUEST_TIMEOUT` | `5000` | HTTP request timeout in milliseconds |
+
+Provide an already-issued token; the MCP server does not generate or sign it.
+A missing or blank token returns `rmf_unavailable` with detail
+`RMF_API_TOKEN not set` before HTTP. `agv_list_destinations` reads a local
+file and needs no token. Configure variables in `.env` or the process
+environment before starting the server.
+
+Tools accept destination names rather than coordinates. Robot and destination
+names are validated against the catalog before submission. Specifying `robot`
+uses `POST /tasks/robot_task` with its catalog fleet; omitting it uses
+`POST /tasks/dispatch_task` with `fleet_name: "bcr_bot"`. Successful submissions
+return `task_id` from `state.booking.id` without waiting for task completion.
+RMF handlers return `{ok:true,...}` or `{ok:false,error,detail}`. HTTP 400 maps
+to `rmf_rejected` with response errors; connection/timeout failures map to
+`rmf_unavailable`.
+
+## Offline checks
+
+With the existing dependencies installed, run:
+
+```bash
+npm test
+npx tsc --noEmit
+```
+
+`npm test` runs `node --import tsx --test test/*.test.ts`. The tests mock HTTP
+and use in-memory MCP transport; they need no live GCS, RMF, ROS or robot.
+They cover RMF request bodies, name validation, authentication, task listing,
+motion guards and legacy switches. Passing these checks does not establish
+live integration or physical safety.
 
 ## AGV motion policy
 
